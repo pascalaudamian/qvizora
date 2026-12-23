@@ -1,0 +1,278 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "Public Player Profile",
+      "description": "Non-PII player profile and competitive statistics visible on leaderboards and in rooms.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "avatarId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "totalPoints": { "type": "number" },
+        "weeklyPoints": { "type": "number" },
+        "monthlyPoints": { "type": "number" },
+        "victories": { "type": "number" },
+        "gamesPlayed": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "avgResponseMs": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "bestStreak": { "type": "number" },
+        "badges": { "type": "array" },
+        "friends": { "type": "array" },
+        "qCoins": { "type": "number" },
+        "checkInStreak": { "type": "number" },
+        "longestCheckInStreak": { "type": "number" },
+        "lastCheckInDate": { "type": "string", "maxLength": 10, "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+        "totalCheckIns": { "type": "number" },
+        "lastSpinDate": { "type": "string", "maxLength": 10, "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+        "totalSpins": { "type": "number" },
+        "ownedFrames": { "type": "array" },
+        "equippedFrame": { "type": "string", "maxLength": 32 },
+        "lifelines": { "type": "object" },
+        "tournamentWins": { "type": "number" },
+        "tournamentsPlayed": { "type": "number" },
+        "dailyQuestState": { "type": "object" },
+        "claimedAchievements": { "type": "array" },
+        "categoryStats": { "type": "object" },
+        "difficultyStats": { "type": "object" },
+        "comboStats": { "type": "object" },
+        "mmr": { "type": "number" },
+        "peakMmr": { "type": "number" },
+        "league": { "type": "string", "enum": ["bronze", "silver", "gold", "diamond", "elite"] },
+        "seasonKey": { "type": "string", "maxLength": 10 },
+        "rankedWins": { "type": "number" },
+        "rankedLosses": { "type": "number" },
+        "rankedMatches": { "type": "number" },
+        "lastSeasonClaimed": { "type": "string", "maxLength": 10 },
+        "seasonChampionSeasons": { "type": "array" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ro"] },
+        "premiumTier": { "type": "string", "enum": ["free", "premium"] },
+        "premiumTheme": { "type": "string", "enum": ["default", "midnight-obsidian", "emerald-cyber", "royal-amethyst", "solar-eclipse"] },
+        "suspicionCount": { "type": "number" },
+        "isBanned": { "type": "boolean" },
+        "isFlagged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "avatarId", "avatarColor", "totalPoints", "weeklyPoints", "monthlyPoints", "victories", "gamesPlayed", "correctAnswers", "totalQuestions", "avgResponseMs", "xp", "level", "bestStreak", "badges", "friends", "isBanned", "isFlagged", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "Private User Account",
+      "description": "Isolated PII record accessible only to the owning user or administrators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["player", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "Administrator Grant",
+      "description": "Trusted administrator membership marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "TriviaQuestion": {
+      "title": "Trivia Question",
+      "description": "Admin-managed trivia question with four options and single correct answer index.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "minLength": 8, "maxLength": 320 },
+        "normalizedHash": { "type": "string", "minLength": 4, "maxLength": 320 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard", "expert"] },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "number" },
+        "explanation": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["approved", "pending", "flagged"] },
+        "language": { "type": "string", "enum": ["en", "ro"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "normalizedHash", "category", "difficulty", "options", "correctIndex", "explanation", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TriviaCategory": {
+      "title": "Trivia Category",
+      "description": "Configurable trivia category metadata managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 200 },
+        "accent": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "accent", "enabled", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "Match History Record",
+      "description": "Completed game snapshot persisted for player history and statistics.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participantIds": { "type": "array" },
+        "mode": { "type": "string", "enum": ["solo", "multiplayer_classic", "multiplayer_turn"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "winnerName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "winnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "playerScore": { "type": "number" },
+        "playerRank": { "type": "number" },
+        "totalPlayers": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "accuracyPct": { "type": "number" },
+        "avgResponseMs": { "type": "number" },
+        "standings": { "type": "array" },
+        "isRanked": { "type": "boolean" },
+        "ratingBefore": { "type": "number" },
+        "ratingAfter": { "type": "number" },
+        "ratingDelta": { "type": "number" },
+        "league": { "type": "string", "enum": ["bronze", "silver", "gold", "diamond", "elite"] },
+        "durationMs": { "type": "number" },
+        "language": { "type": "string", "enum": ["en", "ro"] },
+        "receiptId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "ownerId", "participantIds", "mode", "category", "winnerName", "winnerId", "playerScore", "playerRank", "totalPlayers", "correctCount", "totalQuestions", "accuracyPct", "avgResponseMs", "standings", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "Moderation Report",
+      "description": "Inappropriate username or content report queued for admin review.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetUsername": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "reportedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "targetUsername", "reason", "reportedBy", "status", "createdAt"]
+    },
+    "TriviaPack": {
+      "title": "Custom Player Trivia Pack",
+      "description": "Player-created trivia deck playable in solo and multiplayer rooms.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "isPublic": { "type": "boolean" },
+        "questions": { "type": "array" },
+        "playCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "title", "description", "category", "isPublic", "questions", "playCount", "createdAt", "updatedAt"]
+    },
+    "PushToken": {
+      "title": "Native Device Push Token",
+      "description": "Expo push notification token registered by an Android or iOS device under the owning user's private subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "minLength": 16, "maxLength": 256 },
+        "platform": { "type": "string", "enum": ["ios", "android", "web"] },
+        "deviceName": { "type": "string", "maxLength": 80 },
+        "appVersion": { "type": "string", "maxLength": 32 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "token", "platform", "enabled", "createdAt", "updatedAt"]
+    },
+    "RewardReceipt": {
+      "title": "Signed Match Reward Receipt",
+      "description": "Server-issued idempotency receipt preventing duplicate Q-Coin, XP, and MMR claims.",
+      "type": "object",
+      "properties": {
+        "receiptId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "qCoins": { "type": "number" },
+        "xp": { "type": "number" },
+        "ratingDelta": { "type": "number" },
+        "signature": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receiptId", "uid", "matchId", "qCoins", "xp", "ratingDelta", "signature", "claimedAt"]
+    },
+    "AppNotification": {
+      "title": "In-App & Push Notification Record",
+      "description": "Server-created room invite, rematch, or seasonal notification scoped to a single recipient.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["room_invite", "rematch_invite", "turn_reminder", "season_reward", "tournament"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "roomCode": { "type": "string", "maxLength": 12 },
+        "deepLink": { "type": "string", "maxLength": 200 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "type", "title", "body", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users_public/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public player leaderboard stats and avatars (strictly no PII)."
+    },
+    "/users_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private email and role record isolated per user."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin grant collection."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/TriviaQuestion" },
+      "description": "Admin-managed trivia question bank."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/TriviaCategory" },
+      "description": "Trivia category definitions and toggle status."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Completed match history records scoped to participants."
+    },
+    "/moderation_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Username and content moderation reports for admins."
+    },
+    "/trivia_packs/{packId}": {
+      "schema": { "$ref": "#/entities/TriviaPack" },
+      "description": "Player-created custom trivia decks."
+    },
+    "/users_private/{userId}/push_tokens/{tokenId}": {
+      "schema": { "$ref": "#/entities/PushToken" },
+      "description": "Private native Expo push notification tokens isolated per user."
+    },
+    "/reward_receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/RewardReceipt" },
+      "description": "Server-only signed idempotency receipts for match rewards."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Recipient-scoped invite, rematch, and seasonal notifications."
+    }
+  }
+}

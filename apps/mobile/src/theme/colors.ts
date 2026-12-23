@@ -1,0 +1,17 @@
+export const QV_COLORS = {
+  bg: '#050814',
+  surface: '#0B1124',
+  surfaceElevated: '#101933',
+  surfaceDark: '#070C1B',
+  border: '#1F2B4D',
+  borderStrong: '#2F4273',
+  text: '#FFFFFF',
+  textMuted: '#9AA7C7',
+  textDim: '#647499',
+  primary: '#3B82F6',
+  cyan: '#22D3EE',
+  gold: '#F5B731',
+  purple: '#A855F7',
+  emerald: '#10B981',
+  rose: '#F43F5E',
+} as const;

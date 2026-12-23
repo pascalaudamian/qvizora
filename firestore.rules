@@ -1,0 +1,824 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Helper Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'pascalau.stefan@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isShortString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidListBounded(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string || val[0] is map);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'avatarId', 'avatarColor',
+          'totalPoints', 'weeklyPoints', 'monthlyPoints',
+          'victories', 'gamesPlayed', 'correctAnswers', 'totalQuestions',
+          'avgResponseMs', 'xp', 'level', 'bestStreak',
+          'badges', 'friends', 'isBanned', 'isFlagged',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'avatarId', 'avatarColor',
+          'totalPoints', 'weeklyPoints', 'monthlyPoints',
+          'victories', 'gamesPlayed', 'correctAnswers', 'totalQuestions',
+          'avgResponseMs', 'xp', 'level', 'bestStreak',
+          'badges', 'friends',
+          'qCoins', 'checkInStreak', 'longestCheckInStreak', 'lastCheckInDate', 'totalCheckIns',
+          'lastSpinDate', 'totalSpins',
+          'ownedFrames', 'equippedFrame', 'lifelines', 'tournamentWins', 'tournamentsPlayed',
+          'dailyQuestState', 'claimedAchievements',
+          'categoryStats', 'difficultyStats', 'comboStats',
+          'mmr', 'peakMmr', 'league', 'seasonKey',
+          'rankedWins', 'rankedLosses', 'rankedMatches',
+          'lastSeasonClaimed', 'seasonChampionSeasons',
+          'preferredLanguage', 'premiumTier', 'premiumTheme', 'suspicionCount',
+          'isBanned', 'isFlagged',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isShortString(data.username, 2, 24)
+        && isShortString(data.avatarId, 1, 32)
+        && isShortString(data.avatarColor, 4, 16)
+        && data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 10000000
+        && data.weeklyPoints is number && data.weeklyPoints >= 0 && data.weeklyPoints <= 1000000
+        && data.monthlyPoints is number && data.monthlyPoints >= 0 && data.monthlyPoints <= 5000000
+        && data.victories is number && data.victories >= 0 && data.victories <= 100000
+        && data.gamesPlayed is number && data.gamesPlayed >= 0 && data.gamesPlayed <= 200000
+        && data.correctAnswers is number && data.correctAnswers >= 0 && data.correctAnswers <= 2000000
+        && data.totalQuestions is number && data.totalQuestions >= 0 && data.totalQuestions <= 2000000
+        && data.avgResponseMs is number && data.avgResponseMs >= 0 && data.avgResponseMs <= 60000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 10000
+        && data.badges is list && data.badges.size() <= 40 && (data.badges.size() == 0 || data.badges[0] is string)
+        && data.friends is list && data.friends.size() <= 50 && (data.friends.size() == 0 || data.friends[0] is string)
+        && (!('qCoins' in data) || (data.qCoins is number && data.qCoins >= 0 && data.qCoins <= 10000000))
+        && (!('checkInStreak' in data) || (data.checkInStreak is int && data.checkInStreak >= 0 && data.checkInStreak <= 10000))
+        && (!('longestCheckInStreak' in data) || (data.longestCheckInStreak is int && data.longestCheckInStreak >= 0 && data.longestCheckInStreak <= 10000))
+        && (!('lastCheckInDate' in data) || (data.lastCheckInDate is string && data.lastCheckInDate.size() <= 10 && data.lastCheckInDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')))
+        && (!('totalCheckIns' in data) || (data.totalCheckIns is int && data.totalCheckIns >= 0 && data.totalCheckIns <= 50000))
+        && (!('lastSpinDate' in data) || (data.lastSpinDate is string && data.lastSpinDate.size() <= 10 && data.lastSpinDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')))
+        && (!('totalSpins' in data) || (data.totalSpins is int && data.totalSpins >= 0 && data.totalSpins <= 50000))
+        && (!('ownedFrames' in data) || (data.ownedFrames is list && data.ownedFrames.size() <= 20 && (data.ownedFrames.size() == 0 || data.ownedFrames[0] is string)))
+        && (!('equippedFrame' in data) || isShortString(data.equippedFrame, 1, 32))
+        && (!('lifelines' in data) || (data.lifelines is map && data.lifelines.size() <= 4))
+        && (!('tournamentWins' in data) || (data.tournamentWins is int && data.tournamentWins >= 0 && data.tournamentWins <= 100000))
+        && (!('tournamentsPlayed' in data) || (data.tournamentsPlayed is int && data.tournamentsPlayed >= 0 && data.tournamentsPlayed <= 200000))
+        && (!('dailyQuestState' in data) || (data.dailyQuestState is map && data.dailyQuestState.size() <= 8))
+        && (!('claimedAchievements' in data) || (data.claimedAchievements is list && data.claimedAchievements.size() <= 40 && (data.claimedAchievements.size() == 0 || data.claimedAchievements[0] is string)))
+        && (!('categoryStats' in data) || (data.categoryStats is map && data.categoryStats.size() <= 30))
+        && (!('difficultyStats' in data) || (data.difficultyStats is map && data.difficultyStats.size() <= 4))
+        && (!('comboStats' in data) || (data.comboStats is map && data.comboStats.size() <= 120))
+        && (!('mmr' in data) || (data.mmr is number && data.mmr >= 0 && data.mmr <= 5000))
+        && (!('peakMmr' in data) || (data.peakMmr is number && data.peakMmr >= 0 && data.peakMmr <= 5000))
+        && (!('league' in data) || data.league in ['bronze', 'silver', 'gold', 'diamond', 'elite'])
+        && (!('seasonKey' in data) || (data.seasonKey is string && data.seasonKey.size() <= 10 && data.seasonKey.matches('^([0-9]{4}-[0-9]{2})?$')))
+        && (!('rankedWins' in data) || (data.rankedWins is int && data.rankedWins >= 0 && data.rankedWins <= 100000))
+        && (!('rankedLosses' in data) || (data.rankedLosses is int && data.rankedLosses >= 0 && data.rankedLosses <= 100000))
+        && (!('rankedMatches' in data) || (data.rankedMatches is int && data.rankedMatches >= 0 && data.rankedMatches <= 200000))
+        && (!('lastSeasonClaimed' in data) || (data.lastSeasonClaimed is string && data.lastSeasonClaimed.size() <= 10 && data.lastSeasonClaimed.matches('^([0-9]{4}-[0-9]{2})?$')))
+        && (!('seasonChampionSeasons' in data) || (data.seasonChampionSeasons is list && data.seasonChampionSeasons.size() <= 30 && (data.seasonChampionSeasons.size() == 0 || data.seasonChampionSeasons[0] is string)))
+        && (!('preferredLanguage' in data) || data.preferredLanguage in ['en', 'ro'])
+        && (!('premiumTier' in data) || data.premiumTier in ['free', 'premium'])
+        && (!('premiumTheme' in data) || data.premiumTheme in ['default', 'midnight-obsidian', 'emerald-cyber', 'royal-amethyst', 'solar-eclipse'])
+        && (!('suspicionCount' in data) || (data.suspicionCount is int && data.suspicionCount >= 0 && data.suspicionCount <= 10000))
+        && data.isBanned is bool
+        && data.isFlagged is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isShortString(data.email, 3, 254)
+        && data.role in ['player', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isShortString(data.email, 3, 254)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll([
+          'text', 'normalizedHash', 'category', 'difficulty',
+          'options', 'correctIndex', 'explanation', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'text', 'normalizedHash', 'category', 'difficulty',
+          'options', 'correctIndex', 'explanation', 'status', 'language',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isShortString(data.text, 8, 320)
+        && isShortString(data.normalizedHash, 4, 320)
+        && isShortString(data.category, 2, 64)
+        && data.difficulty in ['easy', 'medium', 'hard', 'expert']
+        && data.options is list && data.options.size() == 4
+        && data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 140
+        && data.options[1] is string && data.options[1].size() >= 1 && data.options[1].size() <= 140
+        && data.options[2] is string && data.options[2].size() >= 1 && data.options[2].size() <= 140
+        && data.options[3] is string && data.options[3].size() >= 1 && data.options[3].size() <= 140
+        && data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 3
+        && isShortString(data.explanation, 0, 400)
+        && data.status in ['approved', 'pending', 'flagged']
+        && (!('language' in data) || data.language in ['en', 'ro'])
+        && isShortString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'description', 'accent', 'enabled', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'accent', 'enabled', 'updatedAt'])
+        && isShortString(data.name, 2, 64)
+        && isShortString(data.description, 0, 200)
+        && isShortString(data.accent, 4, 16)
+        && data.enabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll([
+          'roomCode', 'ownerId', 'participantIds', 'mode', 'category',
+          'winnerName', 'winnerId', 'playerScore', 'playerRank',
+          'totalPlayers', 'correctCount', 'totalQuestions',
+          'accuracyPct', 'avgResponseMs', 'standings', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'roomCode', 'ownerId', 'participantIds', 'mode', 'category',
+          'winnerName', 'winnerId', 'playerScore', 'playerRank',
+          'totalPlayers', 'correctCount', 'totalQuestions',
+          'accuracyPct', 'avgResponseMs', 'standings',
+          'isRanked', 'ratingBefore', 'ratingAfter', 'ratingDelta',
+          'league', 'durationMs', 'language', 'receiptId', 'createdAt'
+        ])
+        && isShortString(data.roomCode, 2, 16)
+        && isValidId(data.ownerId)
+        && data.participantIds is list && data.participantIds.size() >= 1 && data.participantIds.size() <= 8
+        && data.participantIds[0] is string
+        && data.mode in ['solo', 'multiplayer_classic', 'multiplayer_turn']
+        && isShortString(data.category, 2, 64)
+        && isShortString(data.winnerName, 1, 32)
+        && isShortString(data.winnerId, 1, 128)
+        && data.playerScore is number && data.playerScore >= 0 && data.playerScore <= 25000
+        && data.playerRank is int && data.playerRank >= 1 && data.playerRank <= 8
+        && data.totalPlayers is int && data.totalPlayers >= 1 && data.totalPlayers <= 8
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 20
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 20
+        && data.accuracyPct is number && data.accuracyPct >= 0 && data.accuracyPct <= 100
+        && data.avgResponseMs is number && data.avgResponseMs >= 0 && data.avgResponseMs <= 60000
+        && isValidListBounded(data.standings, 8)
+        && (!('isRanked' in data) || data.isRanked is bool)
+        && (!('ratingBefore' in data) || (data.ratingBefore is number && data.ratingBefore >= 0 && data.ratingBefore <= 5000))
+        && (!('ratingAfter' in data) || (data.ratingAfter is number && data.ratingAfter >= 0 && data.ratingAfter <= 5000))
+        && (!('ratingDelta' in data) || (data.ratingDelta is number && data.ratingDelta >= -100 && data.ratingDelta <= 100))
+        && (!('league' in data) || data.league in ['bronze', 'silver', 'gold', 'diamond', 'elite'])
+        && (!('durationMs' in data) || (data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 3600000))
+        && (!('language' in data) || data.language in ['en', 'ro'])
+        && (!('receiptId' in data) || isShortString(data.receiptId, 1, 64))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidModerationReport(data) {
+      return data.keys().hasAll(['targetUid', 'targetUsername', 'reason', 'reportedBy', 'status', 'createdAt'])
+        && data.keys().hasOnly(['targetUid', 'targetUsername', 'reason', 'reportedBy', 'status', 'createdAt'])
+        && isValidId(data.targetUid)
+        && isShortString(data.targetUsername, 1, 32)
+        && isShortString(data.reason, 3, 240)
+        && isValidId(data.reportedBy)
+        && data.status in ['open', 'resolved', 'dismissed']
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- Public Player Profiles (No PII) ----------
+    match /users_public/{userId} {
+      allow get: if isValidId(userId) && (resource.data.isBanned == false || isOwner(userId) || isAdmin());
+      allow list: if resource.data.isBanned == false || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().totalPoints == 0
+        && incoming().weeklyPoints == 0
+        && incoming().monthlyPoints == 0
+        && incoming().victories == 0
+        && incoming().gamesPlayed == 0
+        && incoming().correctAnswers == 0
+        && incoming().totalQuestions == 0
+        && incoming().avgResponseMs == 0
+        && incoming().xp == 0
+        && incoming().level == 1
+        && incoming().bestStreak == 0
+        && (!('qCoins' in incoming()) || incoming().qCoins == 0)
+        && (!('checkInStreak' in incoming()) || incoming().checkInStreak == 0)
+        && (!('longestCheckInStreak' in incoming()) || incoming().longestCheckInStreak == 0)
+        && (!('lastCheckInDate' in incoming()) || incoming().lastCheckInDate == '')
+        && (!('totalCheckIns' in incoming()) || incoming().totalCheckIns == 0)
+        && (!('lastSpinDate' in incoming()) || incoming().lastSpinDate == '')
+        && (!('totalSpins' in incoming()) || incoming().totalSpins == 0)
+        && (!('ownedFrames' in incoming()) || incoming().ownedFrames.size() == 0)
+        && (!('equippedFrame' in incoming()) || incoming().equippedFrame == 'none')
+        && (!('tournamentWins' in incoming()) || incoming().tournamentWins == 0)
+        && (!('tournamentsPlayed' in incoming()) || incoming().tournamentsPlayed == 0)
+        && (!('dailyQuestState' in incoming()) || (incoming().dailyQuestState is map && incoming().dailyQuestState.claimedIds.size() == 0))
+        && (!('claimedAchievements' in incoming()) || incoming().claimedAchievements.size() == 0)
+        && (!('categoryStats' in incoming()) || incoming().categoryStats.size() == 0)
+        && (!('difficultyStats' in incoming()) || incoming().difficultyStats.size() == 0)
+        && (!('comboStats' in incoming()) || incoming().comboStats.size() == 0)
+        && (!('mmr' in incoming()) || incoming().mmr == 1000)
+        && (!('peakMmr' in incoming()) || incoming().peakMmr == 1000)
+        && (!('league' in incoming()) || incoming().league == 'silver')
+        && (!('rankedWins' in incoming()) || incoming().rankedWins == 0)
+        && (!('rankedLosses' in incoming()) || incoming().rankedLosses == 0)
+        && (!('rankedMatches' in incoming()) || incoming().rankedMatches == 0)
+        && (!('lastSeasonClaimed' in incoming()) || incoming().lastSeasonClaimed == '')
+        && (!('seasonChampionSeasons' in incoming()) || incoming().seasonChampionSeasons.size() == 0)
+        && (!('premiumTier' in incoming()) || incoming().premiumTier == 'free')
+        && (!('suspicionCount' in incoming()) || incoming().suspicionCount == 0)
+        && incoming().isBanned == false
+        && incoming().isFlagged == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().isFlagged == existing().isFlagged
+            && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'avatarId', 'avatarColor', 'friends', 'updatedAt'])
+          )
+          || (
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().totalPoints >= existing().totalPoints
+            && incoming().totalPoints <= existing().totalPoints + 12000
+            && incoming().weeklyPoints >= existing().weeklyPoints
+            && incoming().weeklyPoints <= existing().weeklyPoints + 12000
+            && incoming().monthlyPoints >= existing().monthlyPoints
+            && incoming().monthlyPoints <= existing().monthlyPoints + 12000
+            && incoming().victories >= existing().victories
+            && incoming().victories <= existing().victories + 1
+            && incoming().gamesPlayed == existing().gamesPlayed + 1
+            && incoming().correctAnswers >= existing().correctAnswers
+            && incoming().correctAnswers <= existing().correctAnswers + 20
+            && incoming().totalQuestions >= existing().totalQuestions
+            && incoming().totalQuestions <= existing().totalQuestions + 20
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 1500
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 3
+            && incoming().bestStreak >= existing().bestStreak
+            && incoming().bestStreak <= existing().bestStreak + 20
+            && (
+              !('qCoins' in incoming())
+              || (!('qCoins' in existing()) && incoming().qCoins >= 0 && incoming().qCoins <= 200)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins && incoming().qCoins <= existing().qCoins + 200)
+            )
+            && (
+              !('mmr' in incoming())
+              || (!('mmr' in existing()) && incoming().mmr >= 940 && incoming().mmr <= 1060)
+              || ('mmr' in existing() && incoming().mmr >= existing().mmr - 60 && incoming().mmr <= existing().mmr + 60)
+            )
+            && (
+              !('peakMmr' in incoming())
+              || (
+                (!('peakMmr' in existing()) || incoming().peakMmr >= existing().peakMmr)
+                && incoming().peakMmr <= (!('mmr' in incoming()) ? 1060 : incoming().mmr) + 60
+              )
+            )
+            && (
+              !('rankedMatches' in incoming())
+              || (!('rankedMatches' in existing()) && incoming().rankedMatches <= 1)
+              || ('rankedMatches' in existing() && incoming().rankedMatches >= existing().rankedMatches && incoming().rankedMatches <= existing().rankedMatches + 1)
+            )
+            && (
+              !('rankedWins' in incoming())
+              || (!('rankedWins' in existing()) && incoming().rankedWins <= 1)
+              || ('rankedWins' in existing() && incoming().rankedWins >= existing().rankedWins && incoming().rankedWins <= existing().rankedWins + 1)
+            )
+            && (
+              !('rankedLosses' in incoming())
+              || (!('rankedLosses' in existing()) && incoming().rankedLosses <= 1)
+              || ('rankedLosses' in existing() && incoming().rankedLosses >= existing().rankedLosses && incoming().rankedLosses <= existing().rankedLosses + 1)
+            )
+            && (
+              !('suspicionCount' in incoming())
+              || (!('suspicionCount' in existing()) && incoming().suspicionCount <= 10)
+              || ('suspicionCount' in existing() && incoming().suspicionCount >= existing().suspicionCount && incoming().suspicionCount <= existing().suspicionCount + 10)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalPoints', 'weeklyPoints', 'monthlyPoints',
+              'victories', 'gamesPlayed', 'correctAnswers', 'totalQuestions',
+              'avgResponseMs', 'xp', 'level', 'qCoins', 'bestStreak', 'badges',
+              'dailyQuestState', 'categoryStats', 'difficultyStats', 'comboStats',
+              'mmr', 'peakMmr', 'league', 'seasonKey',
+              'rankedWins', 'rankedLosses', 'rankedMatches', 'suspicionCount',
+              'updatedAt'
+            ])
+          )
+          || (
+            // Action: Record Tournament Completion Rewards (bounded XP, Q-Coins, tournament wins)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().xp >= existing().xp + 40
+            && incoming().xp <= existing().xp + 400
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 1
+            && (
+              (!('qCoins' in existing()) && incoming().qCoins >= 40 && incoming().qCoins <= 200)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins + 40 && incoming().qCoins <= existing().qCoins + 200)
+            )
+            && incoming().victories >= existing().victories
+            && incoming().victories <= existing().victories + 1
+            && (
+              (!('tournamentsPlayed' in existing()) && incoming().tournamentsPlayed == 1)
+              || ('tournamentsPlayed' in existing() && incoming().tournamentsPlayed == existing().tournamentsPlayed + 1)
+            )
+            && (
+              (!('tournamentWins' in existing()) && incoming().tournamentWins <= 1)
+              || ('tournamentWins' in existing() && incoming().tournamentWins >= existing().tournamentWins && incoming().tournamentWins <= existing().tournamentWins + 1)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'qCoins', 'victories', 'tournamentWins',
+              'tournamentsPlayed', 'badges', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Shop Purchase, Equip Frame, or Consume Lifeline Charge (Q-Coins can only stay same or decrease)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && (
+              !('qCoins' in incoming())
+              || ('qCoins' in existing() && incoming().qCoins <= existing().qCoins)
+              || (!('qCoins' in existing()) && incoming().qCoins == 0)
+            )
+            && (
+              !('ownedFrames' in incoming())
+              || (
+                (!('ownedFrames' in existing()) && incoming().ownedFrames.size() <= 1)
+                || ('ownedFrames' in existing() && incoming().ownedFrames.size() >= existing().ownedFrames.size() && incoming().ownedFrames.size() <= existing().ownedFrames.size() + 1)
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'qCoins', 'ownedFrames', 'equippedFrame', 'lifelines', 'badges', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Claim Daily Check-In Streak Reward (once per UTC day, strictly bounded)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().lastCheckInDate is string
+            && incoming().lastCheckInDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && (!('lastCheckInDate' in existing()) || incoming().lastCheckInDate > existing().lastCheckInDate)
+            && incoming().xp >= existing().xp + 50
+            && incoming().xp <= existing().xp + 350
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 1
+            && (
+              (!('qCoins' in existing()) && incoming().qCoins >= 25 && incoming().qCoins <= 250)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins + 25 && incoming().qCoins <= existing().qCoins + 250)
+            )
+            && (
+              incoming().checkInStreak == 1
+              || ('checkInStreak' in existing() && incoming().checkInStreak == existing().checkInStreak + 1)
+            )
+            && (!('longestCheckInStreak' in existing()) || incoming().longestCheckInStreak >= existing().longestCheckInStreak)
+            && incoming().longestCheckInStreak >= incoming().checkInStreak
+            && (
+              (!('totalCheckIns' in existing()) && incoming().totalCheckIns == 1)
+              || ('totalCheckIns' in existing() && incoming().totalCheckIns == existing().totalCheckIns + 1)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'qCoins', 'checkInStreak',
+              'longestCheckInStreak', 'lastCheckInDate', 'totalCheckIns', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Claim Daily Quest Reward (strictly bounded XP & Q-Coins, +1 claimedId per claim)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().dailyQuestState is map
+            && incoming().dailyQuestState.dateKey is string
+            && incoming().dailyQuestState.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && incoming().dailyQuestState.claimedIds is list
+            && incoming().dailyQuestState.claimedIds.size() >= 1
+            && incoming().dailyQuestState.claimedIds.size() <= 10
+            && (
+              (!('dailyQuestState' in existing()) && incoming().dailyQuestState.claimedIds.size() == 1)
+              || (incoming().dailyQuestState.dateKey > existing().dailyQuestState.dateKey && incoming().dailyQuestState.claimedIds.size() == 1)
+              || (
+                incoming().dailyQuestState.dateKey == existing().dailyQuestState.dateKey
+                && incoming().dailyQuestState.claimedIds.size() == existing().dailyQuestState.claimedIds.size() + 1
+              )
+            )
+            && incoming().xp >= existing().xp + 50
+            && incoming().xp <= existing().xp + 200
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 1
+            && (
+              (!('qCoins' in existing()) && incoming().qCoins >= 25 && incoming().qCoins <= 150)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins + 25 && incoming().qCoins <= existing().qCoins + 150)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'qCoins', 'dailyQuestState', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Claim Achievement Checklist Milestone Reward (strictly bounded XP & Q-Coins, +1 claim)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().claimedAchievements is list
+            && incoming().claimedAchievements.size() >= 1
+            && incoming().claimedAchievements.size() <= 40
+            && (
+              (!('claimedAchievements' in existing()) && incoming().claimedAchievements.size() == 1)
+              || ('claimedAchievements' in existing() && incoming().claimedAchievements.size() == existing().claimedAchievements.size() + 1)
+            )
+            && incoming().xp >= existing().xp + 50
+            && incoming().xp <= existing().xp + 350
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 1
+            && (
+              (!('qCoins' in existing()) && incoming().qCoins >= 25 && incoming().qCoins <= 200)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins + 25 && incoming().qCoins <= existing().qCoins + 200)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'qCoins', 'claimedAchievements', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Daily Spin Wheel Reward (once per UTC day, strictly bounded coins/XP/frame)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().lastSpinDate is string
+            && incoming().lastSpinDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && (!('lastSpinDate' in existing()) || incoming().lastSpinDate > existing().lastSpinDate)
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 150
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 1
+            && (
+              (!('qCoins' in existing()) && incoming().qCoins >= 0 && incoming().qCoins <= 200)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins && incoming().qCoins <= existing().qCoins + 200)
+            )
+            && (
+              (!('ownedFrames' in existing()) && (!('ownedFrames' in incoming()) || incoming().ownedFrames.size() <= 1))
+              || ('ownedFrames' in existing() && incoming().ownedFrames.size() >= existing().ownedFrames.size() && incoming().ownedFrames.size() <= existing().ownedFrames.size() + 1)
+            )
+            && (
+              (!('totalSpins' in existing()) && incoming().totalSpins == 1)
+              || ('totalSpins' in existing() && incoming().totalSpins == existing().totalSpins + 1)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'qCoins', 'ownedFrames', 'equippedFrame',
+              'lastSpinDate', 'totalSpins', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Update cosmetic preferences (language & theme; NEVER premiumTier!)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'preferredLanguage', 'premiumTheme', 'updatedAt'
+            ])
+          )
+          || (
+            // Action: Claim Seasonal League Reward (once per YYYY-MM season, strictly bounded)
+            isOwner(userId)
+            && existing().isBanned == false
+            && incoming().isBanned == existing().isBanned
+            && incoming().lastSeasonClaimed is string
+            && incoming().lastSeasonClaimed.matches('^[0-9]{4}-[0-9]{2}$')
+            && (!('lastSeasonClaimed' in existing()) || incoming().lastSeasonClaimed > existing().lastSeasonClaimed)
+            && incoming().xp >= existing().xp + 150
+            && incoming().xp <= existing().xp + 1000
+            && incoming().level >= existing().level
+            && incoming().level <= existing().level + 2
+            && (
+              (!('qCoins' in existing()) && incoming().qCoins >= 75 && incoming().qCoins <= 600)
+              || ('qCoins' in existing() && incoming().qCoins >= existing().qCoins + 75 && incoming().qCoins <= existing().qCoins + 600)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'xp', 'level', 'qCoins', 'badges', 'lastSeasonClaimed', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Private User Accounts (Isolated PII) ----------
+    match /users_private/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().role == 'player'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Trusted Admins Collection ----------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming(), userId);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- Trivia Question Bank ----------
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (resource.data.status == 'approved' || isAdmin());
+      allow list: if resource.data.status == 'approved' || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(questionId)
+        && isValidQuestion(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(questionId)
+        && isValidQuestion(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    // ---------- Trivia Categories ----------
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (resource.data.enabled == true || isAdmin());
+      allow list: if resource.data.enabled == true || isAdmin();
+
+      allow create, update: if isAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // ---------- Match History ----------
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId) && isSignedIn() && (
+        request.auth.uid in resource.data.participantIds || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.participantIds || isAdmin()
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().ownerId == request.auth.uid
+        && request.auth.uid in incoming().participantIds
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // ---------- Moderation Reports ----------
+    match /moderation_reports/{reportId} {
+      allow get, list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(reportId)
+        && isValidModerationReport(incoming())
+        && incoming().reportedBy == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidModerationReport(incoming())
+        && incoming().reportedBy == existing().reportedBy
+        && incoming().targetUid == existing().targetUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // ---------- Custom Player Trivia Packs ----------
+    function isValidTriviaPack(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerName', 'title', 'description',
+          'category', 'isPublic', 'questions', 'playCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerName', 'title', 'description',
+          'category', 'isPublic', 'questions', 'playCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isShortString(data.ownerName, 2, 24)
+        && isShortString(data.title, 2, 64)
+        && isShortString(data.description, 0, 200)
+        && isShortString(data.category, 2, 64)
+        && data.isPublic is bool
+        && data.questions is list && data.questions.size() >= 4 && data.questions.size() <= 20
+        && data.questions[0] is map
+        && data.playCount is int && data.playCount >= 0 && data.playCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /trivia_packs/{packId} {
+      allow get: if isValidId(packId) && (resource.data.isPublic == true || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin());
+      allow list: if resource.data.isPublic == true || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(packId)
+        && isValidTriviaPack(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().playCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(packId)
+        && isValidTriviaPack(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwner(existing().ownerId) || isAdmin()
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'isPublic', 'questions', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(packId) && (isOwner(resource.data.ownerId) || isAdmin());
+    }
+
+    // ---------- Native Device Push Tokens (Expo Notifications, Isolated per User) ----------
+    function isValidPushToken(data, userId) {
+      return data.keys().hasAll(['uid', 'token', 'platform', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'token', 'platform', 'deviceName', 'appVersion', 'enabled', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isShortString(data.token, 16, 256)
+        && data.platform in ['ios', 'android', 'web']
+        && (!('deviceName' in data) || isShortString(data.deviceName, 0, 80))
+        && (!('appVersion' in data) || isShortString(data.appVersion, 0, 32))
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users_private/{userId}/push_tokens/{tokenId} {
+      allow get: if isValidId(userId) && isValidId(tokenId) && (isOwner(userId) || isAdmin());
+      allow list: if isOwner(userId) || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(tokenId)
+        && isOwner(userId)
+        && isValidPushToken(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidId(tokenId)
+        && (isOwner(userId) || isAdmin())
+        && isValidPushToken(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'token', 'platform', 'deviceName', 'appVersion', 'enabled', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isValidId(tokenId) && (isOwner(userId) || isAdmin());
+    }
+
+    // ---------- Server-Issued Reward Receipts (Anti-Replay, Cloud Functions Only) ----------
+    match /reward_receipts/{receiptId} {
+      allow get: if isValidId(receiptId) && isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    // ---------- Recipient-Scoped Notifications (Cloud Functions Created) ----------
+    function isValidNotificationReadUpdate(data) {
+      return data.keys().hasAll(['recipientUid', 'type', 'title', 'body', 'read', 'createdAt'])
+        && data.keys().hasOnly(['recipientUid', 'type', 'title', 'body', 'roomCode', 'deepLink', 'read', 'createdAt'])
+        && isValidId(data.recipientUid)
+        && data.type in ['room_invite', 'rematch_invite', 'turn_reminder', 'season_reward', 'tournament']
+        && isShortString(data.title, 1, 100)
+        && isShortString(data.body, 1, 240)
+        && (!('roomCode' in data) || isShortString(data.roomCode, 0, 12))
+        && (!('deepLink' in data) || isShortString(data.deepLink, 0, 200))
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (resource.data.recipientUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.recipientUid == request.auth.uid || isAdmin());
+      allow create: if false;
+      allow update: if isSignedIn()
+        && isValidId(notificationId)
+        && isValidNotificationReadUpdate(incoming())
+        && (isOwner(existing().recipientUid) || isAdmin())
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+  }
+}

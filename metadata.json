@@ -1,0 +1,6 @@
+{
+  "name": "QVIZORA",
+  "description": "Think Fast. Play Smart. Win Big. Next-generation real-time competitive multiplayer trivia platform with private rooms, global leaderboards, dynamic speed scoring, and admin studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

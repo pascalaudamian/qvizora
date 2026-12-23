@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "QVIZORA",
+    "slug": "qvizora",
+    "version": "1.0.0",
+    "description": "Competitive real-time bilingual (EN/RO) trivia arena with ranked Elo leagues, private rooms, tournaments, and daily challenges.",
+    "orientation": "portrait",
+    "scheme": "qvizora",
+    "userInterfaceStyle": "dark",
+    "primaryColor": "#2563EB",
+    "backgroundColor": "#050814",
+    "icon": "./assets/icon.png",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "backgroundColor": "#050814",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.qvizora.app",
+      "buildNumber": "1",
+      "associatedDomains": [
+        "applinks:ais-pre-nnljnue5y2z7ebdw7uix4k-961915503679.europe-west2.run.app"
+      ],
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["remote-notification"]
+      }
+    },
+    "android": {
+      "package": "com.qvizora.app",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#050814"
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "ais-pre-nnljnue5y2z7ebdw7uix4k-961915503679.europe-west2.run.app",
+              "pathPrefix": "/room/"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#22D3EE",
+          "defaultChannel": "qvizora-invites"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
