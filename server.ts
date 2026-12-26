@@ -192,24 +192,42 @@ function selectMatchQuestions(
     : cleanPool.filter((q) => q.category.toLowerCase() === category.toLowerCase());
 
   const usedIds = new Set<string>();
+  const usedEntities = new Set<string>();
   const picked: TriviaQuestion[] = [];
   const progression = getQuestionProgression(questionCount);
 
+  const getEntityKey = (q: TriviaQuestion): string | null => {
+    const match = q.id.match(/^mb-[a-z]+-([a-z0-9]+)-/);
+    return match ? `${q.category}:${match[1]}` : null;
+  };
+
   for (const targetDiff of progression) {
-    const pickFrom = (candidates: TriviaQuestion[]): TriviaQuestion | null => {
-      const avail = candidates.filter((q) => !usedIds.has(q.id));
+    const pickFrom = (candidates: TriviaQuestion[], avoidSameEntity: boolean): TriviaQuestion | null => {
+      const avail = candidates.filter((q) => {
+        if (usedIds.has(q.id)) return false;
+        if (avoidSameEntity) {
+          const ent = getEntityKey(q);
+          if (ent && usedEntities.has(ent)) return false;
+        }
+        return true;
+      });
       if (avail.length === 0) return null;
       return shuffle(avail)[0];
     };
 
     const chosen =
-      pickFrom(categoryFiltered.filter((q) => q.difficulty === targetDiff)) ||
-      pickFrom(cleanPool.filter((q) => q.difficulty === targetDiff)) ||
-      pickFrom(categoryFiltered) ||
-      pickFrom(cleanPool);
+      pickFrom(categoryFiltered.filter((q) => q.difficulty === targetDiff), true) ||
+      pickFrom(categoryFiltered.filter((q) => q.difficulty === targetDiff), false) ||
+      pickFrom(cleanPool.filter((q) => q.difficulty === targetDiff), true) ||
+      pickFrom(cleanPool.filter((q) => q.difficulty === targetDiff), false) ||
+      pickFrom(categoryFiltered, true) ||
+      pickFrom(categoryFiltered, false) ||
+      pickFrom(cleanPool, false);
 
     if (chosen) {
       usedIds.add(chosen.id);
+      const ent = getEntityKey(chosen);
+      if (ent) usedEntities.add(ent);
       picked.push(chosen);
     }
   }

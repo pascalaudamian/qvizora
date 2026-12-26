@@ -6,6 +6,7 @@ import { SCALE_EN_2 } from './questionsScaleEn2';
 import { SCALE_EN_3 } from './questionsScaleEn3';
 import { SCALE_RO } from './questionsScaleRo';
 import { SCALE_RO_2 } from './questionsScaleRo2';
+import { MEGA_BANK_EN, MEGA_BANK_RO } from './megaBank';
 import type { AppLanguage, DifficultyLevel, TriviaQuestion } from './types';
 
 type SeedInput = {
@@ -743,12 +744,14 @@ export const SEED_QUESTIONS: TriviaQuestion[] = dedupeSeedQuestions([
   ...SCALE_EN_1,
   ...SCALE_EN_2,
   ...SCALE_EN_3,
+  ...MEGA_BANK_EN,
 ]);
 
 export const ROMANIAN_QUESTIONS: TriviaQuestion[] = dedupeSeedQuestions([
   ...BASE_ROMANIAN_QUESTIONS,
   ...SCALE_RO,
   ...SCALE_RO_2,
+  ...MEGA_BANK_RO,
 ]);
 
 export const ALL_SEED_QUESTIONS: TriviaQuestion[] = [

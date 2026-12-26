@@ -37,6 +37,7 @@
         "dailyQuestState": { "type": "object" },
         "claimedAchievements": { "type": "array" },
         "categoryStats": { "type": "object" },
+        "categoryWins": { "type": "object" },
         "difficultyStats": { "type": "object" },
         "comboStats": { "type": "object" },
         "mmr": { "type": "number" },

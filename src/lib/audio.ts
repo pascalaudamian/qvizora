@@ -7,6 +7,10 @@ class QvizoraAudioEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
 
+  private semitoneRatio(semitones: number): number {
+    return Math.pow(2, semitones / 12);
+  }
+
   constructor() {
     try {
       this.muted = localStorage.getItem('qvizora_muted') === '1';
@@ -301,58 +305,123 @@ class QvizoraAudioEngine {
     }
   }
 
-  /** Bright bell-layered chime for a correct answer. */
+  /** Bright bell-layered chime with musical major-scale pitch modulation for streaks. */
   public playCorrect(streak = 1): void {
-    const step = Math.min(Math.max(streak - 1, 0), 5) * 26;
-    const notes = [523.25 + step, 659.25 + step, 783.99 + step];
+    const safeStreak = Math.max(1, Math.floor(streak || 1));
+    const tier = Math.min(safeStreak - 1, 9);
+    // Ascending major-scale semitone steps (C5 -> D5 -> E5 -> F5 -> G5 -> A5 -> B5 -> C6 -> D6 -> E6)
+    const scaleSteps = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+    const pitchMult = this.semitoneRatio(scaleSteps[tier]);
+    const notes = [523.25 * pitchMult, 659.25 * pitchMult, 783.99 * pitchMult];
+    // Tighten arpeggio spacing slightly as streak multipliers climb
+    const noteStep = Math.max(0.042, 0.068 - tier * 0.003);
+    // Gentle octave softening on very high notes so 8x-10x+ stays crisp, not piercing
+    const overtoneGain = Math.max(0.015, 0.028 - tier * 0.0012);
+    const hasLiftGlide = safeStreak >= 3;
 
     notes.forEach((f, i) => {
-      const delay = i * 0.068;
-      this.tone(f, 0.22 + i * 0.04, 'triangle', 0.08, delay, undefined, 0.008);
+      const delay = i * noteStep;
+      const startFreq = hasLiftGlide ? f * 0.982 : f;
+      const endFreq = hasLiftGlide ? f * 1.008 : undefined;
+      this.tone(startFreq, 0.22 + i * 0.04, 'triangle', 0.08, delay, endFreq, 0.007);
       // Glassy harmonic bell overtone
-      this.tone(f * 2, 0.14, 'sine', 0.026, delay, undefined, 0.005);
+      this.tone(f * 2, 0.14, 'sine', overtoneGain, delay, undefined, 0.005);
     });
-    this.noiseBurst(0.045, 0.015, 'highpass', 5200, 0.12, 0.9);
+
+    // Extra fifth shimmer sparkle at 4x+ streaks
+    if (safeStreak >= 4) {
+      const crestDelay = notes.length * noteStep - 0.012;
+      const crestFreq = notes[notes.length - 1] * 1.25;
+      this.tone(crestFreq * 0.99, 0.24, 'sine', 0.036, crestDelay, crestFreq * 1.01, 0.008);
+    }
+
+    const noiseCutoff = Math.min(7200, 5200 + tier * 200);
+    this.noiseBurst(0.045, 0.015 + Math.min(tier, 6) * 0.0015, 'highpass', noiseCutoff, noteStep * 1.75, 0.9);
   }
 
-  /** Dedicated shimmering synthesizer fanfare awarded for active streaks (2x+). */
+  /** Dedicated shimmering synthesizer fanfare with upward key modulation for streaks (2x+). */
   public playStreakBonus(streak = 2): void {
-    if (streak < 2) return;
+    const safeStreak = Math.floor(streak || 0);
+    if (safeStreak < 2) return;
 
-    if (streak === 2) {
+    if (safeStreak === 2) {
       // Crisp 3-note rising accent
       [783.99, 987.77, 1174.66].forEach((f, i) => {
-        this.tone(f, 0.18, 'triangle', 0.065, i * 0.055, undefined, 0.007);
+        this.tone(f * 0.99, 0.18, 'triangle', 0.065, i * 0.055, f * 1.005, 0.007);
         this.tone(f * 2, 0.1, 'sine', 0.02, i * 0.055, undefined, 0.004);
       });
       return;
     }
 
-    if (streak <= 4) {
-      // Shimmering 4-note major-7th arpeggio
-      [659.25, 830.61, 987.77, 1318.51].forEach((f, i) => {
-        this.tone(f, 0.22, 'triangle', 0.068, i * 0.052, undefined, 0.007);
-        this.tone(f * 2, 0.12, 'sine', 0.024, i * 0.052, undefined, 0.004);
+    if (safeStreak <= 4) {
+      // Shimmering 4-note major-7th arpeggio pitched up a whole step at 4x
+      const ratio = safeStreak === 4 ? this.semitoneRatio(2) : 1;
+      [659.25, 830.61, 987.77, 1318.51].forEach((base, i) => {
+        const f = base * ratio;
+        this.tone(f * 0.99, 0.22, 'triangle', 0.068, i * 0.05, f * 1.006, 0.007);
+        this.tone(f * 2, 0.12, 'sine', 0.022, i * 0.05, undefined, 0.004);
       });
-      this.noiseBurst(0.14, 0.02, 'highpass', 4800, 0.08, 0.7);
+      this.noiseBurst(0.14, 0.02, 'highpass', 4800 + (safeStreak - 3) * 400, 0.08, 0.7);
       return;
     }
 
-    // 5+ "On Fire" euphoric synth cascade + warm chord swell
-    this.filteredTone(261.63, 0.55, 'sawtooth', 0.04, 'lowpass', 1400, 0, undefined, 1.2);
-    this.filteredTone(392.0, 0.55, 'sawtooth', 0.035, 'lowpass', 1600, 0.02, undefined, 1.2);
-    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
-      const delay = i * 0.048;
-      this.tone(f, 0.28, 'triangle', 0.068, delay, undefined, 0.006);
-      this.tone(f * 1.5, 0.12, 'sine', 0.018, delay + 0.01, undefined, 0.005);
+    // 5+ "On Fire" euphoric synth cascade with progressive semitone modulation up to 11x
+    const boostSteps = Math.min(safeStreak - 5, 6);
+    const ratio = this.semitoneRatio(boostSteps);
+    const stepDelay = Math.max(0.032, 0.048 - boostSteps * 0.0025);
+    const padCutoff = Math.min(2400, 1400 + boostSteps * 150);
+
+    this.filteredTone(261.63 * ratio, 0.55, 'sawtooth', 0.038, 'lowpass', padCutoff, 0, undefined, 1.2);
+    this.filteredTone(392.0 * ratio, 0.55, 'sawtooth', 0.033, 'lowpass', padCutoff + 200, 0.02, undefined, 1.2);
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((base, i) => {
+      const f = base * ratio;
+      const delay = i * stepDelay;
+      this.tone(f * 0.992, 0.28, 'triangle', 0.065, delay, f * 1.006, 0.006);
+      this.tone(f * 1.5, 0.12, 'sine', 0.017, delay + 0.01, undefined, 0.005);
     });
-    this.noiseBurst(0.2, 0.028, 'highpass', 5200, 0.12, 0.7);
+    this.noiseBurst(0.2, 0.028, 'highpass', Math.min(7200, 5200 + boostSteps * 280), 0.12, 0.7);
   }
 
-  /** Filtered descending synth buzzer for wrong answers or timeout. */
-  public playWrong(): void {
-    this.filteredTone(235, 0.24, 'sawtooth', 0.055, 'lowpass', 620, 0, 140, 2.0);
-    this.filteredTone(180, 0.28, 'triangle', 0.068, 'lowpass', 480, 0.08, 118, 1.4);
+  /** Filtered descending synth buzzer with steeper pitch dive when breaking an active streak. */
+  public playWrong(brokenStreak = 0): void {
+    const safeBroken = Math.max(0, Math.floor(brokenStreak || 0));
+    const tension = Math.min(Math.max(safeBroken - 1, 0), 8);
+    // Higher starting pitch and deeper drop-off make breaking a high streak unmistakably dramatic
+    const startMult = this.semitoneRatio(tension * 0.6);
+    const endMult = this.semitoneRatio(-tension * 0.55);
+    const extraDur = Math.min(tension, 5) * 0.026;
+    const cutoffBoost = tension * 65;
+
+    this.filteredTone(
+      235 * startMult,
+      0.24 + extraDur,
+      'sawtooth',
+      0.055 + Math.min(tension, 5) * 0.003,
+      'lowpass',
+      620 + cutoffBoost,
+      0,
+      140 * endMult,
+      2.0 + tension * 0.12
+    );
+    this.filteredTone(
+      180 * startMult,
+      0.28 + extraDur,
+      'triangle',
+      0.068,
+      'lowpass',
+      480 + cutoffBoost * 0.75,
+      0.075,
+      118 * endMult,
+      1.4
+    );
+
+    // Subtle descending sub-bass deflate thump when shattering a 3x+ streak multiplier
+    if (safeBroken >= 3) {
+      const subStart = 112 + Math.min(tension, 6) * 6;
+      const subEnd = Math.max(46, 58 - tension * 1.5);
+      this.tone(subStart, 0.34 + extraDur * 0.5, 'sine', 0.085, 0.02, subEnd, 0.01);
+      this.noiseBurst(0.08, 0.018, 'bandpass', 720 + cutoffBoost, 0.01, 2.4);
+    }
   }
 
   /** Distinctive synth cues when activating match lifelines. */

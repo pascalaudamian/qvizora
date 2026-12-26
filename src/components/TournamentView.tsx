@@ -913,8 +913,9 @@ function TournamentMatchArena({
           }, 190);
         }
       } else {
+        const brokenStreak = streakRef.current;
         streakRef.current = 0;
-        soundFx.playWrong();
+        soundFx.playWrong(brokenStreak);
       }
     }
   }, [match.status, match.reveal, currentPlayerId]);

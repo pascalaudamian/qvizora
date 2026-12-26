@@ -17,6 +17,7 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { DailyCheckInCard } from './DailyCheckInCard';
 import { QuestsChecklistPanel } from './QuestsChecklistPanel';
 import { LeagueBadge } from './LeagueBadge';
+import { CategoryMasteryTracker } from './CategoryMasteryTracker';
 import {
   ACHIEVEMENT_BADGES,
   AVATAR_OPTIONS,
@@ -54,6 +55,7 @@ interface ProfileViewProps {
   onLanguageChange?: (lang: AppLanguage) => void;
   onSelectTheme?: (theme: PremiumThemeId) => Promise<void>;
   onOpenRanked?: () => void;
+  onPlayCategory?: (categoryName: string) => void;
 }
 
 export function ProfileView({
@@ -68,6 +70,7 @@ export function ProfileView({
   onLanguageChange,
   onSelectTheme,
   onOpenRanked,
+  onPlayCategory,
 }: ProfileViewProps) {
   const [username, setUsername] = useState(profile?.username || '');
   const [avatarId, setAvatarId] = useState(profile?.avatarId || 'pulse');
@@ -501,6 +504,16 @@ export function ProfileView({
           </div>
         )}
       </section>
+
+      {/* Category Mastery & Unlockable Holographic Badge Frames */}
+      <CategoryMasteryTracker
+        uid={user.uid}
+        profile={profile}
+        matches={matches}
+        language={language}
+        onProfileUpdated={onProfileUpdated}
+        onPlayCategory={onPlayCategory}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Identity Editor */}

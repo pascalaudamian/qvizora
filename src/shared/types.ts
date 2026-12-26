@@ -280,6 +280,7 @@ export interface UserPublicProfile {
   dailyQuestState?: DailyQuestState;
   claimedAchievements?: string[];
   categoryStats?: Record<string, StatBucket>;
+  categoryWins?: Record<string, number>;
   difficultyStats?: Partial<Record<DifficultyLevel, StatBucket>>;
   comboStats?: Record<string, StatBucket>;
   mmr?: number;

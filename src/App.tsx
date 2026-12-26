@@ -1340,6 +1340,7 @@ function QvizoraApp() {
             onSignIn={() => void handleSignIn()}
             onSignOut={() => void handleSignOut()}
             onStartMatch={() => setHubTab('lobby')}
+            onPlayCategory={(categoryName) => createRoom('solo', categoryName)}
           />
         )}
 

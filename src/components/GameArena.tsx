@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { PlayerAvatar } from './PlayerAvatar';
 import { QuickReactionsBar } from './QuickReactionsBar';
+import { RollingNumber } from './RollingNumber';
 import {
   DIFFICULTY_CONFIG,
   LIFELINE_ITEMS,
@@ -78,6 +79,7 @@ export function GameArena({
   const lastTickRef = useRef<number>(-1);
   const lastCountdownRef = useRef<number>(-1);
   const lastRevealQRef = useRef<number>(-1);
+  const prevStreakRef = useRef<number>(0);
   const streakTimerRef = useRef<number | null>(null);
   const streakBurstCleanupRef = useRef<(() => void) | null>(null);
   const optionButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -153,13 +155,14 @@ export function GameArena({
       setCelebratedQuestion(null);
     } else if (room.status === 'question') {
       lastTickRef.current = -1;
+      prevStreakRef.current = me?.streak || 0;
       setCelebratedQuestion(null);
       if (streakBurstCleanupRef.current) {
         streakBurstCleanupRef.current();
         streakBurstCleanupRef.current = null;
       }
     }
-  }, [room.status, room.currentQuestionIndex]);
+  }, [room.status, room.currentQuestionIndex, me?.streak]);
 
   // Play reveal sound (fanfare at 2x+) and celebratory confetti/particle bursts at 3x+ once per question
   useEffect(() => {
@@ -169,6 +172,7 @@ export function GameArena({
       if (myRes) {
         if (myRes.isCorrect) {
           const streak = Math.max(me?.streak || 1, 1);
+          prevStreakRef.current = streak;
           soundFx.playCorrect(streak);
           if (streak >= 2) {
             if (streakTimerRef.current !== null) {
@@ -196,7 +200,9 @@ export function GameArena({
             streakBurstCleanupRef.current = fireStreakCelebration(streak, origin);
           }
         } else if (!isTurnMode || room.currentTurnPlayerId === currentPlayerId) {
-          soundFx.playWrong();
+          const brokenStreak = prevStreakRef.current;
+          prevStreakRef.current = 0;
+          soundFx.playWrong(brokenStreak);
         }
       }
     }
@@ -321,7 +327,12 @@ export function GameArena({
           <div className="flex items-center gap-2 shrink-0">
             {me && (
               <div className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0B1124] border border-[#1F2B4D] font-mono-nums font-bold text-sm text-[#F5B731]">
-                {me.score.toLocaleString()} {dict.common.pts}
+                <RollingNumber
+                  value={me.score}
+                  duration={680}
+                  highlightOnIncrease
+                  suffix={` ${dict.common.pts}`}
+                />
               </div>
             )}
             <button
@@ -606,7 +617,15 @@ export function GameArena({
                       <>
                         <span className="text-emerald-400">{dict.arena.correct}</span>
                         <span className="text-[#F5B731] font-mono-nums inline-flex items-center gap-1">
-                          <Zap size={14} />+{myRevealResult.pointsAwarded} {dict.common.pts}
+                          <Zap size={14} />
+                          <RollingNumber
+                            key={`award-${room.reveal.questionIndex}`}
+                            value={myRevealResult.pointsAwarded}
+                            startFromZero
+                            duration={520}
+                            prefix="+"
+                            suffix={` ${dict.common.pts}`}
+                          />
                         </span>
                         <span className="text-xs font-normal text-[#9AA7C7]">
                           ({myRevealResult.basePoints} + {myRevealResult.speedBonus})
@@ -726,11 +745,15 @@ export function GameArena({
 
                       <div className="text-right shrink-0">
                         <div className="font-mono-nums font-bold text-sm text-white">
-                          {s.score.toLocaleString()}
+                          <RollingNumber
+                            value={s.score}
+                            duration={680}
+                            highlightOnIncrease
+                          />
                         </div>
                         {room.status === 'reveal' && p && p.lastPointsDelta > 0 && (
                           <div className="font-mono-nums text-[11px] text-emerald-400">
-                            +{p.lastPointsDelta}
+                            +{p.lastPointsDelta.toLocaleString()}
                           </div>
                         )}
                       </div>

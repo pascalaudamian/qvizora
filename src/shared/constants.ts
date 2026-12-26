@@ -273,11 +273,18 @@ export const ACHIEVEMENT_BADGES: AchievementBadge[] = [
 export interface AvatarFrameDef {
   id: string;
   title: string;
+  titleRo?: string;
   description: string;
   cost: number;
   ringStyle: string;
   glowColor: string;
+  isHolographic?: boolean;
+  categoryId?: string;
+  categoryName?: string;
+  requiredWins?: number;
 }
+
+export const CATEGORY_MASTERY_TARGET = 10;
 
 export const AVATAR_FRAMES: AvatarFrameDef[] = [
   {
@@ -329,6 +336,179 @@ export const AVATAR_FRAMES: AvatarFrameDef[] = [
     glowColor: 'rgba(244, 63, 94, 0.5)',
   },
 ];
+
+export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
+  {
+    id: 'holo-general-knowledge',
+    categoryId: 'general-knowledge',
+    categoryName: 'General Knowledge',
+    title: 'Holo Omniscient',
+    titleRo: 'Holo Omniscient',
+    description: 'Win 10+ General Knowledge matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #3B82F6, #22D3EE, #F5B731, #A855F7, #3B82F6)',
+    glowColor: 'rgba(59, 130, 246, 0.65)',
+  },
+  {
+    id: 'holo-geography',
+    categoryId: 'geography',
+    categoryName: 'Geography',
+    title: 'Holo Cartographer',
+    titleRo: 'Holo Cartograf',
+    description: 'Win 10+ Geography matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #22D3EE, #10B981, #38BDF8, #FDE047, #22D3EE)',
+    glowColor: 'rgba(34, 211, 238, 0.65)',
+  },
+  {
+    id: 'holo-history',
+    categoryId: 'history',
+    categoryName: 'History',
+    title: 'Holo Archivist',
+    titleRo: 'Holo Arhivist',
+    description: 'Win 10+ History matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #F5B731, #FDE047, #F97316, #F472B6, #F5B731)',
+    glowColor: 'rgba(245, 183, 49, 0.65)',
+  },
+  {
+    id: 'holo-science',
+    categoryId: 'science',
+    categoryName: 'Science',
+    title: 'Holo Quantum',
+    titleRo: 'Holo Cuantic',
+    description: 'Win 10+ Science matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #38BDF8, #818CF8, #22D3EE, #34D399, #38BDF8)',
+    glowColor: 'rgba(56, 189, 248, 0.65)',
+  },
+  {
+    id: 'holo-technology',
+    categoryId: 'technology',
+    categoryName: 'Technology',
+    title: 'Holo Cybercore',
+    titleRo: 'Holo Ciber',
+    description: 'Win 10+ Technology matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #6366F1, #22D3EE, #D946EF, #3B82F6, #6366F1)',
+    glowColor: 'rgba(99, 102, 241, 0.68)',
+  },
+  {
+    id: 'holo-movies-and-tv',
+    categoryId: 'movies-and-tv',
+    categoryName: 'Movies and TV',
+    title: 'Holo Premiere',
+    titleRo: 'Holo Premieră',
+    description: 'Win 10+ Movies and TV matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #D946EF, #F5B731, #EC4899, #22D3EE, #D946EF)',
+    glowColor: 'rgba(217, 70, 239, 0.68)',
+  },
+  {
+    id: 'holo-music',
+    categoryId: 'music',
+    categoryName: 'Music',
+    title: 'Holo Maestro',
+    titleRo: 'Holo Maestru',
+    description: 'Win 10+ Music matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #EC4899, #A855F7, #22D3EE, #FDE047, #EC4899)',
+    glowColor: 'rgba(236, 72, 153, 0.68)',
+  },
+  {
+    id: 'holo-sports',
+    categoryId: 'sports',
+    categoryName: 'Sports',
+    title: 'Holo Apex',
+    titleRo: 'Holo Campion',
+    description: 'Win 10+ Sports matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #10B981, #FDE047, #22D3EE, #34D399, #10B981)',
+    glowColor: 'rgba(16, 185, 129, 0.65)',
+  },
+  {
+    id: 'holo-gaming',
+    categoryId: 'gaming',
+    categoryName: 'Gaming',
+    title: 'Holo Vanguard',
+    titleRo: 'Holo Avangardă',
+    description: 'Win 10+ Gaming matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #8B5CF6, #22D3EE, #F43F5E, #A855F7, #8B5CF6)',
+    glowColor: 'rgba(139, 92, 246, 0.68)',
+  },
+  {
+    id: 'holo-literature',
+    categoryId: 'literature',
+    categoryName: 'Literature',
+    title: 'Holo Laureate',
+    titleRo: 'Holo Laureat',
+    description: 'Win 10+ Literature matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #F97316, #FDE047, #EC4899, #FB923C, #F97316)',
+    glowColor: 'rgba(249, 115, 22, 0.65)',
+  },
+  {
+    id: 'holo-art-and-culture',
+    categoryId: 'art-and-culture',
+    categoryName: 'Art and Culture',
+    title: 'Holo Curator',
+    titleRo: 'Holo Curator',
+    description: 'Win 10+ Art and Culture matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #E879F9, #22D3EE, #F5B731, #818CF8, #E879F9)',
+    glowColor: 'rgba(232, 121, 249, 0.68)',
+  },
+  {
+    id: 'holo-nature',
+    categoryId: 'nature',
+    categoryName: 'Nature',
+    title: 'Holo Wildcraft',
+    titleRo: 'Holo Natură',
+    description: 'Win 10+ Nature matches.',
+    cost: 0,
+    requiredWins: CATEGORY_MASTERY_TARGET,
+    isHolographic: true,
+    ringStyle: 'linear-gradient(125deg, #34D399, #A3E635, #22D3EE, #10B981, #34D399)',
+    glowColor: 'rgba(52, 211, 153, 0.65)',
+  },
+];
+
+export function getMasteryFrameForCategory(categoryIdOrName: string): AvatarFrameDef | undefined {
+  const key = toCategoryKey(categoryIdOrName);
+  return CATEGORY_MASTERY_FRAMES.find((f) => f.categoryId === key);
+}
+
+export function getAvatarFrameDef(frameId?: string): AvatarFrameDef | null {
+  if (!frameId || frameId === 'none') return null;
+  return (
+    AVATAR_FRAMES.find((f) => f.id === frameId) ||
+    CATEGORY_MASTERY_FRAMES.find((f) => f.id === frameId) ||
+    null
+  );
+}
 
 export interface ShopBadgeDef {
   id: string;

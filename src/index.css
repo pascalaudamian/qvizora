@@ -110,6 +110,17 @@ body,
   }
 }
 
+@keyframes qv-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes qv-orbit {
   from {
     transform: rotate(0deg);
@@ -170,12 +181,28 @@ body,
   }
 }
 
+@keyframes qv-score-bump {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .animate-qv-enter {
   animation: qv-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-qv-pop {
   animation: qv-pop 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-qv-card-in {
+  animation: qv-card-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-qv-orbit {
@@ -198,14 +225,98 @@ body,
   animation: qv-float-up 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.animate-qv-score-bump {
+  animation: qv-score-bump 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes qv-holo-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.qv-holo-ring {
+  background-size: 280% 280%;
+  animation: qv-holo-shift 4.5s ease-in-out infinite;
+}
+
+.qv-holo-card {
+  position: relative;
+}
+
+.qv-holo-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(34, 211, 238, 0.09) 50%,
+    rgba(217, 70, 239, 0.08) 58%,
+    transparent 80%
+  );
+  background-size: 260% 100%;
+  animation: qv-holo-shift 6.5s ease-in-out infinite;
+}
+
+@keyframes qv-holo-float-pulse {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.045);
+  }
+}
+
+@keyframes qv-holo-halo-pulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.16);
+  }
+}
+
+.qv-holo-float {
+  animation: qv-holo-float-pulse 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.qv-holo-float:hover {
+  animation-play-state: paused;
+  transform: translateY(-3px) scale(1.06);
+}
+
+.qv-holo-halo {
+  animation: qv-holo-halo-pulse 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-qv-enter,
   .animate-qv-pop,
+  .animate-qv-card-in,
   .animate-qv-orbit,
   .animate-qv-float,
   .animate-qv-shake,
   .animate-qv-streak-ring,
-  .animate-qv-float-up {
+  .animate-qv-float-up,
+  .animate-qv-score-bump,
+  .qv-holo-ring,
+  .qv-holo-card::after,
+  .qv-holo-float,
+  .qv-holo-halo {
     animation: none !important;
   }
 }

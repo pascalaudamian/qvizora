@@ -20,6 +20,8 @@ import {
   AVATAR_FRAMES,
   AVATAR_OPTIONS,
   BOOTSTRAP_ADMIN_EMAIL,
+  CATEGORY_MASTERY_FRAMES,
+  CATEGORY_MASTERY_TARGET,
   DAILY_QUESTS,
   DEFAULT_CATEGORIES,
   LIFELINE_ITEMS,
@@ -31,6 +33,7 @@ import {
   getDailyQuestProgress,
   getDailySpinStatus,
   getEffectiveDailyQuestState,
+  getMasteryFrameForCategory,
   normalizeQuestionText,
   toCategoryKey,
   type LifelineId,
@@ -86,7 +89,57 @@ export async function verifyAdminAccess(user: User | null): Promise<boolean> {
   }
 }
 
+const pendingProfileEnsures = new Map<string, Promise<UserPublicProfile>>();
+
+function hydrateUserPublicProfile(existingPub: UserPublicProfile): UserPublicProfile {
+  return {
+    ...existingPub,
+    qCoins: existingPub.qCoins ?? 0,
+    checkInStreak: existingPub.checkInStreak ?? 0,
+    longestCheckInStreak: existingPub.longestCheckInStreak ?? 0,
+    lastCheckInDate: existingPub.lastCheckInDate ?? '',
+    totalCheckIns: existingPub.totalCheckIns ?? 0,
+    lastSpinDate: existingPub.lastSpinDate ?? '',
+    totalSpins: existingPub.totalSpins ?? 0,
+    ownedFrames: existingPub.ownedFrames ?? [],
+    equippedFrame: existingPub.equippedFrame ?? 'none',
+    lifelines: existingPub.lifelines ?? { fiftyFifty: 0, extraTime: 0 },
+    tournamentWins: existingPub.tournamentWins ?? 0,
+    tournamentsPlayed: existingPub.tournamentsPlayed ?? 0,
+    dailyQuestState: getEffectiveDailyQuestState(existingPub.dailyQuestState),
+    claimedAchievements: existingPub.claimedAchievements ?? [],
+    categoryStats: existingPub.categoryStats ?? {},
+    categoryWins: existingPub.categoryWins ?? {},
+    difficultyStats: existingPub.difficultyStats ?? {},
+    comboStats: existingPub.comboStats ?? {},
+    mmr: existingPub.mmr ?? DEFAULT_MMR,
+    peakMmr: existingPub.peakMmr ?? existingPub.mmr ?? DEFAULT_MMR,
+    league: existingPub.league ?? getLeagueForMmr(existingPub.mmr ?? DEFAULT_MMR).id,
+    seasonKey: existingPub.seasonKey ?? getCurrentSeasonKey(),
+    rankedWins: existingPub.rankedWins ?? 0,
+    rankedLosses: existingPub.rankedLosses ?? 0,
+    rankedMatches: existingPub.rankedMatches ?? 0,
+    lastSeasonClaimed: existingPub.lastSeasonClaimed ?? '',
+    seasonChampionSeasons: existingPub.seasonChampionSeasons ?? [],
+    preferredLanguage: existingPub.preferredLanguage ?? 'en',
+    premiumTier: existingPub.premiumTier ?? 'free',
+    premiumTheme: existingPub.premiumTheme ?? 'default',
+    suspicionCount: existingPub.suspicionCount ?? 0,
+  };
+}
+
 export async function ensureUserProfile(user: User): Promise<UserPublicProfile> {
+  const inflight = pendingProfileEnsures.get(user.uid);
+  if (inflight) return inflight;
+
+  const task = ensureUserProfileInternal(user).finally(() => {
+    pendingProfileEnsures.delete(user.uid);
+  });
+  pendingProfileEnsures.set(user.uid, task);
+  return task;
+}
+
+async function ensureUserProfileInternal(user: User): Promise<UserPublicProfile> {
   const pubRef = doc(db, 'users_public', user.uid);
   const privRef = doc(db, 'users_private', user.uid);
 
@@ -116,39 +169,7 @@ export async function ensureUserProfile(user: User): Promise<UserPublicProfile> 
     } catch {
       // Ignore secondary private check failure
     }
-    return {
-      ...existingPub,
-      qCoins: existingPub.qCoins ?? 0,
-      checkInStreak: existingPub.checkInStreak ?? 0,
-      longestCheckInStreak: existingPub.longestCheckInStreak ?? 0,
-      lastCheckInDate: existingPub.lastCheckInDate ?? '',
-      totalCheckIns: existingPub.totalCheckIns ?? 0,
-      lastSpinDate: existingPub.lastSpinDate ?? '',
-      totalSpins: existingPub.totalSpins ?? 0,
-      ownedFrames: existingPub.ownedFrames ?? [],
-      equippedFrame: existingPub.equippedFrame ?? 'none',
-      lifelines: existingPub.lifelines ?? { fiftyFifty: 0, extraTime: 0 },
-      tournamentWins: existingPub.tournamentWins ?? 0,
-      tournamentsPlayed: existingPub.tournamentsPlayed ?? 0,
-      dailyQuestState: getEffectiveDailyQuestState(existingPub.dailyQuestState),
-      claimedAchievements: existingPub.claimedAchievements ?? [],
-      categoryStats: existingPub.categoryStats ?? {},
-      difficultyStats: existingPub.difficultyStats ?? {},
-      comboStats: existingPub.comboStats ?? {},
-      mmr: existingPub.mmr ?? DEFAULT_MMR,
-      peakMmr: existingPub.peakMmr ?? existingPub.mmr ?? DEFAULT_MMR,
-      league: existingPub.league ?? getLeagueForMmr(existingPub.mmr ?? DEFAULT_MMR).id,
-      seasonKey: existingPub.seasonKey ?? getCurrentSeasonKey(),
-      rankedWins: existingPub.rankedWins ?? 0,
-      rankedLosses: existingPub.rankedLosses ?? 0,
-      rankedMatches: existingPub.rankedMatches ?? 0,
-      lastSeasonClaimed: existingPub.lastSeasonClaimed ?? '',
-      seasonChampionSeasons: existingPub.seasonChampionSeasons ?? [],
-      preferredLanguage: existingPub.preferredLanguage ?? 'en',
-      premiumTier: existingPub.premiumTier ?? 'free',
-      premiumTheme: existingPub.premiumTheme ?? 'default',
-      suspicionCount: existingPub.suspicionCount ?? 0,
-    };
+    return hydrateUserPublicProfile(existingPub);
   }
 
   const preset = AVATAR_OPTIONS[user.uid.charCodeAt(0) % AVATAR_OPTIONS.length];
@@ -203,23 +224,67 @@ export async function ensureUserProfile(user: User): Promise<UserPublicProfile> 
     isFlagged: false,
   };
 
+  // Check if users_private/{uid} already exists first: calling set() on an existing
+  // users_private doc triggers `allow update`, which fails immutable createdAt/role rules.
+  let privExists: boolean | null = null;
   try {
-    const batch = writeBatch(db);
-    batch.set(pubRef, {
-      ...newPublic,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(privRef, {
-      uid: user.uid,
-      email: (user.email || 'unknown@qvizora.app').slice(0, 254),
-      role: 'player',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
+    const privSnap = await getDoc(privRef);
+    privExists = privSnap.exists();
+  } catch {
+    privExists = null;
+  }
+
+  try {
+    if (privExists === false) {
+      const batch = writeBatch(db);
+      batch.set(pubRef, {
+        ...newPublic,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(privRef, {
+        uid: user.uid,
+        email: (user.email || 'unknown@qvizora.app').slice(0, 254),
+        role: 'player',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } else {
+      await setDoc(pubRef, {
+        ...newPublic,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
+    // Recover cleanly if a concurrent sign-in/tab created the profile first
+    try {
+      const retrySnap = await getDoc(pubRef);
+      if (retrySnap.exists()) {
+        return hydrateUserPublicProfile(retrySnap.data() as UserPublicProfile);
+      }
+    } catch {
+      // Fall through to structured error reporting below
+    }
     handleFirestoreError(error, OperationType.WRITE, `users_public/${user.uid}`);
+  }
+
+  if (privExists === null) {
+    try {
+      const privSnap = await getDoc(privRef);
+      if (!privSnap.exists()) {
+        await setDoc(privRef, {
+          uid: user.uid,
+          email: (user.email || 'unknown@qvizora.app').slice(0, 254),
+          role: 'player',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch {
+      // Non-fatal: public profile is already created; next read will retry users_private
+    }
   }
 
   return newPublic;
@@ -337,7 +402,7 @@ export async function claimDailySpinReward(
       convertedDuplicate = true;
       rewardText = `+${fallback} Q-Coins (Frame already owned)`;
     } else {
-      nextOwnedFrames = [...nextOwnedFrames, prize.frameId].slice(0, 20);
+      nextOwnedFrames = [...nextOwnedFrames, prize.frameId].slice(0, 30);
       nextEquippedFrame = prize.frameId;
       rewardText = `Unlocked & equipped ${prize.label}!`;
     }
@@ -506,6 +571,36 @@ export async function recordMatchResult(
     120
   );
 
+  // Track per-category match wins & auto-unlock holographic mastery frames at 10+ wins
+  const nextCategoryWins: Record<string, number> = {};
+  if (profile.categoryWins) {
+    for (const [k, v] of Object.entries(profile.categoryWins)) {
+      const safeKey = k.slice(0, 64);
+      if (Object.keys(nextCategoryWins).length < 30) {
+        nextCategoryWins[safeKey] = Math.max(0, Math.round(Number(v) || 0));
+      }
+    }
+  }
+  const existingOwnedFrames = Array.isArray(profile.ownedFrames) ? [...profile.ownedFrames] : [];
+  let unlockedMasteryFrameId: string | null = null;
+  if (isVictory && room.category && room.category !== 'All Categories' && room.category !== 'All') {
+    const winCatKey = toCategoryKey(room.category);
+    if (winCatKey && (winCatKey in nextCategoryWins || Object.keys(nextCategoryWins).length < 30)) {
+      const updatedWins = (nextCategoryWins[winCatKey] || 0) + 1;
+      nextCategoryWins[winCatKey] = updatedWins;
+      const masteryFrame = getMasteryFrameForCategory(winCatKey);
+      if (
+        masteryFrame &&
+        updatedWins >= CATEGORY_MASTERY_TARGET &&
+        !existingOwnedFrames.includes(masteryFrame.id) &&
+        existingOwnedFrames.length < 30
+      ) {
+        existingOwnedFrames.push(masteryFrame.id);
+        unlockedMasteryFrameId = masteryFrame.id;
+      }
+    }
+  }
+
   // Update today's Daily Quest progress atomically with the match
   const curDaily = getEffectiveDailyQuestState(profile.dailyQuestState);
   const catSet = new Set(curDaily.categoriesPlayed);
@@ -602,8 +697,10 @@ export async function recordMatchResult(
     badges: nextBadges,
     dailyQuestState: nextDailyQuestState,
     categoryStats: nextCategoryStats,
+    categoryWins: nextCategoryWins,
     difficultyStats: nextDifficultyStats,
     comboStats: nextComboStats,
+    ...(unlockedMasteryFrameId ? { ownedFrames: existingOwnedFrames } : {}),
     updatedAt: serverTimestamp(),
   };
 
@@ -650,8 +747,10 @@ export async function recordMatchResult(
       badges: nextBadges,
       dailyQuestState: nextDailyQuestState,
       categoryStats: nextCategoryStats,
+      categoryWins: nextCategoryWins,
       difficultyStats: nextDifficultyStats,
       comboStats: nextComboStats,
+      ...(unlockedMasteryFrameId ? { ownedFrames: existingOwnedFrames } : {}),
       ...(isRanked
         ? {
             mmr: nextMmr,
@@ -854,7 +953,7 @@ export async function purchaseAvatarFrame(
   }
 
   const nextQCoins = (profile.qCoins || 0) - frame.cost;
-  const nextOwned = [...owned, frameId].slice(0, 20);
+  const nextOwned = [...owned, frameId].slice(0, 30);
   try {
     await updateDoc(doc(db, 'users_public', uid), {
       qCoins: nextQCoins,
@@ -892,6 +991,43 @@ export async function equipAvatarFrame(
     handleFirestoreError(error, OperationType.UPDATE, `users_public/${uid}`);
   }
   return { ...profile, equippedFrame: frameId };
+}
+
+export async function claimAndEquipMasteryFrame(
+  uid: string,
+  profile: UserPublicProfile,
+  frameId: string,
+  verifiedWins: number
+): Promise<UserPublicProfile> {
+  const frame = CATEGORY_MASTERY_FRAMES.find((f) => f.id === frameId);
+  if (!frame) throw new Error('Mastery frame not found.');
+  const required = frame.requiredWins ?? CATEGORY_MASTERY_TARGET;
+  const owned = profile.ownedFrames || [];
+  if (!owned.includes(frameId) && verifiedWins < required) {
+    throw new Error(`Win ${required} matches in ${frame.categoryName} to unlock this frame.`);
+  }
+
+  const alreadyOwned = owned.includes(frameId);
+  const nextOwned = alreadyOwned ? owned : [...owned, frameId].slice(0, 30);
+  const payload: Record<string, unknown> = {
+    equippedFrame: frameId,
+    updatedAt: serverTimestamp(),
+  };
+  if (!alreadyOwned) {
+    payload.ownedFrames = nextOwned;
+  }
+
+  try {
+    await updateDoc(doc(db, 'users_public', uid), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users_public/${uid}`);
+  }
+
+  return {
+    ...profile,
+    ownedFrames: nextOwned,
+    equippedFrame: frameId,
+  };
 }
 
 export async function purchaseShopBadge(

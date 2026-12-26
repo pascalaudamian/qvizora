@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Award,
@@ -18,6 +18,8 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { LeagueBadge } from './LeagueBadge';
 import { ShareSummaryModal } from './ShareSummaryModal';
 import { QuickReactionsBar } from './QuickReactionsBar';
+import { RollingNumber } from './RollingNumber';
+import { VictoryConfettiCanvas } from './VictoryConfettiCanvas';
 import {
   ACHIEVEMENT_BADGES,
   formatResponseTime,
@@ -84,45 +86,47 @@ export function ResultsPodium({
       ? room.rematchInvite
       : null;
   const [shareOpen, setShareOpen] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const firstPlaceRef = useRef<HTMLDivElement | null>(null);
+  const claimedFirstPlace = room.mode === 'solo' ? didWin : me?.rank === 1;
 
   useEffect(() => {
     soundFx.playVictory();
-    if (didWin || (me?.accuracyPct || 0) >= 60) {
-      const colors = ['#F5B731', '#22D3EE', '#A855F7', '#3B82F6', '#D946EF'];
+    // First-place victories trigger the full multi-stage VictoryConfettiCanvas explosion.
+    // Non-first-place players with solid accuracy receive a lighter celebratory pop.
+    if (!claimedFirstPlace && (me?.accuracyPct || 0) >= 60) {
+      const colors = ['#22D3EE', '#A855F7', '#3B82F6', '#94A3B8'];
       try {
         void confetti({
-          particleCount: 85,
-          spread: 75,
-          origin: { y: 0.55 },
+          particleCount: 48,
+          spread: 62,
+          startVelocity: 30,
+          origin: { y: 0.58 },
           colors,
+          disableForReducedMotion: true,
         });
-        setTimeout(() => {
-          void confetti({
-            particleCount: 55,
-            angle: 60,
-            spread: 55,
-            origin: { x: 0.1, y: 0.65 },
-            colors,
-          });
-          void confetti({
-            particleCount: 55,
-            angle: 120,
-            spread: 55,
-            origin: { x: 0.9, y: 0.65 },
-            colors,
-          });
-        }, 280);
       } catch {
         // confetti optional
       }
     }
-  }, [didWin, me?.accuracyPct]);
+  }, [claimedFirstPlace, me?.accuracyPct]);
+
+  const replayVictoryBurst = () => {
+    if (!claimedFirstPlace) return;
+    soundFx.playVictory();
+    setBurstKey((k) => k + 1);
+  };
 
   const top3 = [standings[1], standings[0], standings[2]];
   const unlockedBadgeMeta = ACHIEVEMENT_BADGES.filter((b) => earnedBadges.includes(b.id));
 
   return (
     <div className="min-h-screen w-full arena-backdrop px-4 sm:px-6 py-8 flex flex-col">
+      <VictoryConfettiCanvas
+        active={claimedFirstPlace}
+        burstKey={burstKey}
+        originRef={firstPlaceRef}
+      />
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 animate-qv-enter">
         {/* Header */}
         <header className="text-center space-y-2">
@@ -138,7 +142,13 @@ export function ResultsPodium({
           <p className="text-sm sm:text-base text-[#9AA7C7]">
             {standings[0]?.username} — #1 ·{' '}
             <span className="font-mono-nums font-bold text-[#F5B731]">
-              {standings[0]?.score.toLocaleString()} {dict.common.pts}
+              <RollingNumber
+                value={standings[0]?.score || 0}
+                startFromZero
+                delayMs={220}
+                duration={1050}
+                suffix={` ${dict.common.pts}`}
+              />
             </span>
           </p>
         </header>
@@ -155,8 +165,25 @@ export function ResultsPodium({
 
               return (
                 <div key={entry.playerId} className="flex flex-col items-center w-28 sm:w-40">
-                  <div className="mb-3 flex flex-col items-center gap-1.5">
-                    {isFirst && <Trophy size={22} className="text-[#F5B731]" />}
+                  <div
+                    ref={isFirst ? firstPlaceRef : undefined}
+                    className={`mb-3 flex flex-col items-center gap-1.5 relative ${isFirst && claimedFirstPlace ? 'animate-qv-pop' : ''}`}
+                  >
+                    {isFirst && (
+                      claimedFirstPlace ? (
+                        <button
+                          type="button"
+                          onClick={replayVictoryBurst}
+                          aria-label={language === 'ro' ? 'Relansează artificiile de victorie' : 'Replay victory confetti'}
+                          title={language === 'ro' ? 'Click pentru artificii!' : 'Click to celebrate!'}
+                          className="p-1 rounded-full text-[#F5B731] hover:scale-115 active:scale-95 transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B731]/70"
+                        >
+                          <Trophy size={24} className="drop-shadow-[0_0_10px_rgba(245,183,49,0.65)]" />
+                        </button>
+                      ) : (
+                        <Trophy size={22} className="text-[#F5B731]" />
+                      )
+                    )}
                     <PlayerAvatar
                       username={entry.username}
                       avatarId={entry.avatarId}
@@ -168,7 +195,13 @@ export function ResultsPodium({
                       {entry.username}
                     </span>
                     <span className="font-mono-nums font-bold text-sm" style={{ color: accentColor }}>
-                      {entry.score.toLocaleString()}
+                      <RollingNumber
+                        value={entry.score}
+                        startFromZero
+                        delayMs={isFirst ? 500 : isSecond ? 320 : 180}
+                        duration={isFirst ? 1150 : isSecond ? 950 : 800}
+                        highlightOnIncrease={isFirst}
+                      />
                     </span>
                   </div>
                   <div
@@ -190,7 +223,12 @@ export function ResultsPodium({
             <div className="qvizora-panel rounded-2xl p-4">
               <div className="text-xs text-[#9AA7C7] mb-1">{dict.podium.score}</div>
               <div className="font-mono-nums font-bold text-2xl text-[#F5B731]">
-                {me.score.toLocaleString()}
+                <RollingNumber
+                  value={me.score}
+                  startFromZero
+                  delayMs={340}
+                  duration={1000}
+                />
               </div>
             </div>
             <div className="qvizora-panel rounded-2xl p-4">
@@ -336,7 +374,7 @@ export function ResultsPodium({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#182341]">
-                {standings.map((s) => (
+                {standings.map((s, rowIdx) => (
                   <tr
                     key={s.playerId}
                     className={s.playerId === currentPlayerId ? 'bg-[#101933]/80' : ''}
@@ -357,7 +395,12 @@ export function ResultsPodium({
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono-nums font-bold text-white">
-                      {s.score.toLocaleString()}
+                      <RollingNumber
+                        value={s.score}
+                        startFromZero
+                        delayMs={240 + Math.min(rowIdx, 8) * 65}
+                        duration={850}
+                      />
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono-nums text-[#9AA7C7]">
                       {s.correctCount}/{s.totalQuestions}

@@ -59,6 +59,30 @@ interface LobbyViewProps {
   errorBanner: string | null;
 }
 
+const ROOM_CARD_DELAYS = [
+  '[animation-delay:40ms]',
+  '[animation-delay:85ms]',
+  '[animation-delay:130ms]',
+  '[animation-delay:175ms]',
+  '[animation-delay:220ms]',
+  '[animation-delay:265ms]',
+] as const;
+
+const CATEGORY_CARD_DELAYS = [
+  '[animation-delay:180ms]',
+  '[animation-delay:220ms]',
+  '[animation-delay:260ms]',
+  '[animation-delay:300ms]',
+  '[animation-delay:340ms]',
+  '[animation-delay:380ms]',
+  '[animation-delay:420ms]',
+  '[animation-delay:460ms]',
+  '[animation-delay:500ms]',
+  '[animation-delay:540ms]',
+  '[animation-delay:580ms]',
+  '[animation-delay:620ms]',
+] as const;
+
 export function LobbyView({
   categories,
   uid = null,
@@ -144,7 +168,7 @@ export function LobbyView({
       {/* Hero Action Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Primary Play Card */}
-        <section className="lg:col-span-8 qvizora-panel rounded-2xl p-5 sm:p-7 flex flex-col justify-between gap-5">
+        <section className="lg:col-span-8 qvizora-panel rounded-2xl p-5 sm:p-7 flex flex-col justify-between gap-5 animate-qv-card-in">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA7C7]">
               <span className="text-[#22D3EE] font-semibold">{dict.lobby.liveArena}</span>
@@ -341,7 +365,7 @@ export function LobbyView({
         </section>
 
         {/* Join Room Card */}
-        <section className="lg:col-span-4 qvizora-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+        <section className="lg:col-span-4 qvizora-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 animate-qv-card-in [animation-delay:75ms]">
           <div>
             <h2 className="font-display font-bold text-xl text-white mb-2">
               {dict.lobby.joinFriend}
@@ -385,7 +409,7 @@ export function LobbyView({
       </div>
 
       {/* Open Public Lobbies Browser */}
-      <section className="qvizora-panel rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="qvizora-panel rounded-2xl p-5 sm:p-6 space-y-4 animate-qv-card-in [animation-delay:140ms]">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display font-bold text-lg text-white flex items-center gap-2">
@@ -414,7 +438,7 @@ export function LobbyView({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {publicRooms.map((item) => {
+            {publicRooms.map((item, idx) => {
               const catLabel =
                 item.packTitle ||
                 (item.category === 'All Categories'
@@ -422,10 +446,11 @@ export function LobbyView({
                   : translateCategoryName(item.category, language));
               const modeLabel =
                 item.mode === 'multiplayer_turn' ? dict.lobby.turnBased : dict.lobby.classicRace;
+              const delayClass = ROOM_CARD_DELAYS[Math.min(idx, ROOM_CARD_DELAYS.length - 1)];
               return (
                 <div
                   key={item.roomCode}
-                  className="rounded-xl border border-[#1F2B4D] bg-[#080E20] hover:border-[#3B82F6]/60 transition-colors p-4 flex items-center justify-between gap-3"
+                  className={`rounded-xl border border-[#1F2B4D] bg-[#080E20] hover:border-[#3B82F6]/60 transition-colors p-4 flex items-center justify-between gap-3 animate-qv-card-in ${delayClass}`}
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
@@ -480,7 +505,7 @@ export function LobbyView({
           const claimable = getClaimableRewardCount(profile);
           const spotlightQuests = DAILY_QUESTS.slice(0, 3);
           return (
-            <section className="qvizora-panel rounded-2xl p-5 space-y-4 border-[#22D3EE]/30">
+            <section className="qvizora-panel rounded-2xl p-5 space-y-4 border-[#22D3EE]/30 animate-qv-card-in [animation-delay:200ms]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="h-10 w-10 rounded-xl bg-[#22D3EE]/12 border border-[#22D3EE]/30 flex items-center justify-center shrink-0">
@@ -554,7 +579,7 @@ export function LobbyView({
         }
 
         return (
-          <section className="qvizora-panel rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#1F2B4D]">
+          <section className="qvizora-panel rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#1F2B4D] animate-qv-card-in [animation-delay:200ms]">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="h-10 w-10 rounded-xl bg-[#F5B731]/12 border border-[#F5B731]/30 flex items-center justify-center shrink-0">
                 <ClipboardCheck size={19} className="text-[#F5B731]" />
@@ -581,13 +606,15 @@ export function LobbyView({
       })()}
 
       {/* Daily Luck Spin Wheel */}
-      <DailySpinWheel
-        uid={uid}
-        profile={profile || null}
-        language={language}
-        onProfileUpdated={onProfileUpdated || (() => undefined)}
-        onSignIn={onSignIn || (() => undefined)}
-      />
+      <div className="animate-qv-card-in [animation-delay:255ms]">
+        <DailySpinWheel
+          uid={uid}
+          profile={profile || null}
+          language={language}
+          onProfileUpdated={onProfileUpdated || (() => undefined)}
+          onSignIn={onSignIn || (() => undefined)}
+        />
+      </div>
 
       {/* Category Selection Grid */}
       <section className="space-y-4">
@@ -613,8 +640,10 @@ export function LobbyView({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {categories.map((cat) => {
+          {categories.map((cat, idx) => {
             const active = selectedCategory === cat.name;
+            const delayClass =
+              CATEGORY_CARD_DELAYS[Math.min(idx, CATEGORY_CARD_DELAYS.length - 1)];
             return (
               <button
                 key={cat.id}
@@ -623,7 +652,7 @@ export function LobbyView({
                   soundFx.playLobbyClick('select');
                   setSelectedCategory(cat.name);
                 }}
-                className={`text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer ${
+                className={`text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer animate-qv-card-in ${delayClass} ${
                   active
                     ? 'bg-[#101B38] border-[#3B82F6]'
                     : 'bg-[#0B1124]/85 border-[#1F2B4D] hover:border-[#2F4273]'

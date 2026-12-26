@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { initializeAuth, getAuth, getReactNativePersistence } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
@@ -30,4 +30,17 @@ export const auth = (() => {
 })();
 
 /** Explicit named Firestore Enterprise database ID shared with web & Functions */
-export const db = getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+export const db = (() => {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 20 },
+      },
+      FIREBASE_CONFIG.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+  }
+})();

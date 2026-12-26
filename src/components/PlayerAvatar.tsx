@@ -1,5 +1,5 @@
 import { Crown, Flame, Orbit, Sparkles, Star, Trophy, Zap } from 'lucide-react';
-import { AVATAR_FRAMES } from '../shared/constants';
+import { getAvatarFrameDef } from '../shared/constants';
 
 interface PlayerAvatarProps {
   username: string;
@@ -64,10 +64,8 @@ export function PlayerAvatar({
 }: PlayerAvatarProps) {
   const glyph = renderAvatarGlyph(avatarId, ICON_SIZES[size]);
   const initial = (username || 'P').slice(0, 1).toUpperCase();
-  const frameDef =
-    frameId && frameId !== 'none'
-      ? AVATAR_FRAMES.find((f) => f.id === frameId) || null
-      : null;
+  const frameDef = getAvatarFrameDef(frameId);
+  const isHolo = Boolean(frameDef?.isHolographic);
 
   const avatarEl = (
     <div
@@ -89,10 +87,16 @@ export function PlayerAvatar({
     <div className="relative inline-flex shrink-0">
       {frameDef ? (
         <div
-          className={`${FRAME_PADDING[size]} ${disconnected ? 'opacity-50 grayscale' : ''}`}
+          className={`${FRAME_PADDING[size]} ${isHolo ? 'qv-holo-ring' : ''} ${
+            disconnected ? 'opacity-50 grayscale' : ''
+          }`}
           style={{
             background: frameDef.ringStyle,
-            boxShadow: disconnected ? 'none' : `0 0 16px -4px ${frameDef.glowColor}`,
+            boxShadow: disconnected
+              ? 'none'
+              : isHolo
+              ? `0 0 22px -3px ${frameDef.glowColor}, 0 0 6px 0 rgba(255,255,255,0.22)`
+              : `0 0 16px -4px ${frameDef.glowColor}`,
           }}
           title={`${username} · ${frameDef.title}`}
         >
@@ -100,6 +104,19 @@ export function PlayerAvatar({
         </div>
       ) : (
         avatarEl
+      )}
+      {isHolo && !disconnected && (size === 'md' || size === 'lg') && (
+        <span
+          className="absolute -bottom-1 -right-1 rounded-full bg-[#050814] border border-white/40 text-white flex items-center justify-center shadow-lg"
+          style={{
+            width: size === 'lg' ? 18 : 14,
+            height: size === 'lg' ? 18 : 14,
+            boxShadow: `0 0 10px ${frameDef?.glowColor}`,
+          }}
+          title={frameDef?.title}
+        >
+          <Sparkles size={size === 'lg' ? 10 : 8} strokeWidth={2.5} />
+        </span>
       )}
       {isHost && (
         <span
