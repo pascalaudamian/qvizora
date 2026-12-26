@@ -87,6 +87,8 @@ export interface UiDictionary {
     createRoom: string;
     createPublicRoom: string;
     soloPractice: string;
+    quickMatch: string;
+    quickMatchFinding: string;
     rankedCta: string;
     joinFriend: string;
     joinSubtitle: string;
@@ -471,6 +473,8 @@ const EN: UiDictionary = {
     createRoom: 'Create Room',
     createPublicRoom: 'Open Public Room',
     soloPractice: 'Solo Practice',
+    quickMatch: 'Quick Match',
+    quickMatchFinding: 'Matching...',
     rankedCta: 'Ranked Arena',
     joinFriend: 'Join with Code',
     joinSubtitle: 'Enter a 6-character invite code to jump straight into a friend’s waiting room.',
@@ -855,6 +859,8 @@ const RO: UiDictionary = {
     createRoom: 'Creează Cameră',
     createPublicRoom: 'Cameră Publică',
     soloPractice: 'Antrenament Solo',
+    quickMatch: 'Meci Rapid',
+    quickMatchFinding: 'Se caută...',
     rankedCta: 'Arena Clasată',
     joinFriend: 'Intră cu Cod',
     joinSubtitle: 'Introdu codul de 6 caractere pentru a intra direct în camera unui prieten.',

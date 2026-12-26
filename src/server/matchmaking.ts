@@ -63,7 +63,7 @@ export function getRatingBandForWait(waitMs: number): number {
   return 900;
 }
 
-function createBotOpponent(targetRating: number): BotOpponentProfile {
+export function createBotOpponent(targetRating: number): BotOpponentProfile {
   const safeRating = Math.max(400, Math.min(2600, Math.round(targetRating + (Math.random() * 80 - 40))));
   const leagueDef = getLeagueForMmr(safeRating);
   const names = BOT_CALLSIGNS[leagueDef.id];

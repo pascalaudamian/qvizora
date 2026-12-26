@@ -329,7 +329,7 @@ export function WaitingRoom({
                           soundFx.playLobbyClick('select');
                           emitSettings({ questionCount: cnt });
                         }}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-mono-nums font-bold transition-colors cursor-pointer disabled:cursor-default ${
+                        className={`flex-1 py-2 min-h-[36px] sm:py-1.5 sm:min-h-0 rounded-lg text-xs font-mono-nums font-bold transition-colors cursor-pointer disabled:cursor-default ${
                           currentRounds === cnt
                             ? 'bg-[#17254A] text-white'
                             : 'text-[#9AA7C7] hover:text-white'
@@ -357,7 +357,7 @@ export function WaitingRoom({
                           soundFx.playLobbyClick('select');
                           emitSettings({ timerPreset: preset });
                         }}
-                        className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-default ${
+                        className={`flex-1 py-2 min-h-[36px] sm:py-1.5 sm:min-h-0 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-default ${
                           currentTimer === preset
                             ? preset === 'turbo'
                               ? 'bg-amber-500/25 text-amber-200'

@@ -245,13 +245,13 @@ export function LeaderboardView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 max-w-full">
           {/* Scope segmented control */}
           <div className="flex items-center gap-1 p-1 bg-[#0B1124] border border-[#1F2B4D] rounded-xl">
             <button
               type="button"
               onClick={() => setScope('global')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 sm:py-1.5 min-h-[34px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 scope === 'global' ? 'bg-[#1A284E] text-white' : 'text-[#9AA7C7] hover:text-white'
               }`}
             >
@@ -260,7 +260,7 @@ export function LeaderboardView({
             <button
               type="button"
               onClick={() => setScope('friends')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 sm:py-1.5 min-h-[34px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 scope === 'friends' ? 'bg-[#1A284E] text-white' : 'text-[#9AA7C7] hover:text-white'
               }`}
             >
@@ -270,7 +270,7 @@ export function LeaderboardView({
 
           {/* Timeframe segmented control */}
           <div
-            className="flex items-center gap-1 p-1 bg-[#0B1124] border border-[#1F2B4D] rounded-xl"
+            className="flex items-center gap-1 p-1 bg-[#0B1124] border border-[#1F2B4D] rounded-xl max-w-full overflow-x-auto"
             title={isFiltered ? (isRo ? 'Filtrele pe categorie și dificultate afișează totalurile' : 'Category & difficulty filters display all-time totals') : undefined}
           >
             {(
@@ -290,7 +290,7 @@ export function LeaderboardView({
                   type="button"
                   disabled={disabledForFilter}
                   onClick={() => setTimeframe(t.id)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`px-3.5 py-2 sm:py-1.5 min-h-[34px] sm:min-h-0 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     isSelected
                       ? t.id === 'ranked'
                         ? 'bg-cyan-500/20 text-cyan-300 cursor-pointer'
@@ -322,7 +322,7 @@ export function LeaderboardView({
             <button
               type="button"
               onClick={() => setSelectedLeague('all')}
-              className={`px-3 py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 min-h-[32px] sm:min-h-0 sm:py-1 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedLeague === 'all'
                   ? 'bg-[#1A2D5C] border-[#3B82F6] text-white'
                   : 'bg-[#080E20] border-[#1F2B4D] text-[#9AA7C7] hover:text-white'
@@ -337,7 +337,7 @@ export function LeaderboardView({
                   key={div.id}
                   type="button"
                   onClick={() => setSelectedLeague(active ? 'all' : div.id)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[32px] sm:min-h-0 sm:py-1 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active ? 'text-white' : 'bg-[#080E20] border-[#1F2B4D] text-[#9AA7C7] hover:text-white'
                   }`}
                   style={

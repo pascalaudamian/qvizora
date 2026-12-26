@@ -111,6 +111,7 @@ function QvizoraApp() {
   const [matchRewards, setMatchRewards] = useState<{ xp: number; qCoins: number } | null>(null);
   const [rematchInvite, setRematchInvite] = useState<RematchInvite | null>(null);
   const [rematchPending, setRematchPending] = useState(false);
+  const [quickMatching, setQuickMatching] = useState(false);
   const [reactions, setReactions] = useState<RoomReactionEvent[]>([]);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [tournamentRewards, setTournamentRewards] = useState<{
@@ -298,6 +299,7 @@ function QvizoraApp() {
         if (msg.type === 'room:state') {
           setErrorBanner(null);
           setRematchPending(false);
+          setQuickMatching(false);
           setRoom((prev) => {
             if (prev && (prev.roomCode !== msg.room.roomCode || prev.currentQuestionIndex !== msg.room.currentQuestionIndex)) {
               setSelectedOption(null);
@@ -340,6 +342,7 @@ function QvizoraApp() {
           setReactions([]);
         } else if (msg.type === 'room:error') {
           setRematchPending(false);
+          setQuickMatching(false);
           setErrorBanner(msg.message);
           setTimeout(() => setErrorBanner(null), 5000);
         } else if (msg.type === 'lifeline:ack') {
@@ -507,6 +510,29 @@ function QvizoraApp() {
       customQuestions: customQuestions.length > 0 ? customQuestions : undefined,
     });
     setView('hub');
+  };
+
+  const handleQuickMatch = (category: string, options?: CreateRoomOptions) => {
+    soundFx.playClick('primary');
+    setErrorBanner(null);
+    setEarnedBadges([]);
+    setMatchRewards(null);
+    setEliminatedOptions([]);
+    setSelectedOption(null);
+    setReactions([]);
+    setQuickMatching(true);
+    wsClientRef.current?.send({
+      type: 'room:quick_match',
+      ...identityRef.current,
+      category,
+      language,
+      questionCount: options?.questionCount ?? 10,
+      timerPreset: options?.timerPreset ?? 'standard',
+      rating: profileRef.current?.mmr ?? DEFAULT_MMR,
+      customQuestions: customQuestions.length > 0 ? customQuestions : undefined,
+    });
+    setView('hub');
+    window.setTimeout(() => setQuickMatching(false), 4000);
   };
 
   const handlePlayPack = (mode: GameMode, pack: TriviaPack, packQuestions: TriviaQuestion[]) => {
@@ -990,20 +1016,26 @@ function QvizoraApp() {
     <div className="min-h-screen w-full arena-backdrop flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#1F2B4D] bg-[#050814]/92 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
-          {/* Zone 1: Brand wordmark */}
+          {/* Zone 1: Brand wordmark (compact icon on xs mobile, full wordmark on sm+) */}
           <button
             type="button"
             onClick={() => {
               soundFx.playClick('subtle');
               setView('title');
             }}
+            aria-label="QVIZORA"
             className="whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <QvizoraLogo size="xs" showWordmark />
+            <span className="sm:hidden">
+              <QvizoraLogo size="xs" showWordmark={false} />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <QvizoraLogo size="xs" showWordmark />
+            </span>
           </button>
 
-          {/* Zone 2: 4 Primary single-line tabs + More dropdown */}
-          <nav className="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm font-medium min-w-0">
+          {/* Zone 2: Primary single-line tabs + More dropdown */}
+          <nav className="flex items-center gap-3 sm:gap-4 lg:gap-5 text-xs sm:text-sm font-medium min-w-0">
             {(
               [
                 { id: 'lobby', label: navDict.lobby },
@@ -1020,8 +1052,12 @@ function QvizoraApp() {
                   setMoreMenuOpen(false);
                   setHubTab(item.id);
                 }}
-                className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
-                  item.id === 'tournaments' ? 'hidden md:inline-flex' : 'inline-flex'
+                className={`py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                  item.id === 'tournaments'
+                    ? 'hidden lg:inline-flex'
+                    : item.id === 'leaderboard'
+                    ? 'hidden sm:inline-flex'
+                    : 'inline-flex'
                 } items-center gap-1.5 ${
                   hubTab === item.id
                     ? 'text-white border-[#3B82F6]'
@@ -1033,7 +1069,7 @@ function QvizoraApp() {
               </button>
             ))}
 
-            {/* More Dropdown for secondary hubs + mobile Tournaments/Language/Audio */}
+            {/* More Dropdown for secondary hubs + responsive Rankings/Tournaments/Language/Audio */}
             <div ref={moreMenuRef} className="relative shrink-0">
               <button
                 type="button"
@@ -1042,16 +1078,18 @@ function QvizoraApp() {
                   soundFx.playClick('subtle');
                   setMoreMenuOpen((prev) => !prev);
                 }}
-                className={`inline-flex items-center gap-1 py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
-                  isSecondaryActive || hubTab === 'tournaments'
-                    ? 'text-white border-[#3B82F6]'
+                className={`inline-flex items-center gap-1 py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                  isSecondaryActive || hubTab === 'tournaments' || hubTab === 'leaderboard'
+                    ? 'text-white border-[#3B82F6] sm:border-transparent lg:border-[#3B82F6]'
                     : 'text-[#9AA7C7] border-transparent hover:text-white'
+                } ${
+                  hubTab === 'leaderboard' ? 'sm:text-[#9AA7C7] sm:hover:text-white' : ''
+                } ${
+                  isSecondaryActive || hubTab === 'tournaments' ? 'sm:text-white sm:border-[#3B82F6]' : ''
                 }`}
               >
-                <span className="md:hidden">
-                  {hubTab === 'tournaments' ? navDict.tournaments : isSecondaryActive ? activeSecondaryLabel : navDict.more}
-                </span>
-                <span className="hidden md:inline">
+                <span className="lg:hidden">{navDict.more}</span>
+                <span className="hidden lg:inline">
                   {isSecondaryActive ? activeSecondaryLabel : navDict.more}
                 </span>
                 {claimableCount > 0 && (
@@ -1066,7 +1104,26 @@ function QvizoraApp() {
               </button>
 
               {moreMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-[#0B1124] border border-[#263761] shadow-2xl p-2 z-50 animate-qv-enter">
+                <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0B1124] border border-[#263761] shadow-2xl p-2 z-50 animate-qv-enter">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      setHubTab('leaderboard');
+                      setMoreMenuOpen(false);
+                    }}
+                    className={`sm:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                      hubTab === 'leaderboard'
+                        ? 'bg-[#17254A] text-white'
+                        : 'text-[#C8D3F0] hover:bg-[#101933] hover:text-white'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Crown size={15} className="text-[#22D3EE]" />
+                      {navDict.leaderboard}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1074,7 +1131,7 @@ function QvizoraApp() {
                       setHubTab('tournaments');
                       setMoreMenuOpen(false);
                     }}
-                    className={`md:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+                    className={`lg:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
                       hubTab === 'tournaments'
                         ? 'bg-[#17254A] text-white'
                         : 'text-[#C8D3F0] hover:bg-[#101933] hover:text-white'
@@ -1116,7 +1173,7 @@ function QvizoraApp() {
                     );
                   })}
 
-                  <div className="md:hidden mt-1.5 pt-2 border-t border-[#1F2B4D] px-2 space-y-2">
+                  <div className="lg:hidden mt-1.5 pt-2 border-t border-[#1F2B4D] px-2 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-[#647499]">
                         {getUiDict(language).common.language}
@@ -1127,7 +1184,7 @@ function QvizoraApp() {
                             key={lng}
                             type="button"
                             onClick={() => void handleLanguageChange(lng)}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase cursor-pointer transition ${
+                            className={`px-2.5 py-1.5 min-h-[30px] rounded-md text-[11px] font-bold uppercase cursor-pointer transition ${
                               language === lng
                                 ? 'bg-blue-500 text-white'
                                 : 'text-[#9AA7C7] hover:text-white'
@@ -1141,7 +1198,7 @@ function QvizoraApp() {
                     <button
                       type="button"
                       onClick={handleToggleMute}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-[#9AA7C7] hover:text-white hover:bg-[#101933] cursor-pointer"
+                      className="sm:hidden w-full flex items-center gap-2 px-2 py-2 rounded-lg text-xs text-[#9AA7C7] hover:text-white hover:bg-[#101933] cursor-pointer"
                     >
                       {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
                       {muted ? navDict.unmute : navDict.mute}
@@ -1154,7 +1211,7 @@ function QvizoraApp() {
 
           {/* Zone 3: Language switcher, mute & profile */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden md:flex items-center rounded-lg bg-[#0B1124] border border-[#1F2B4D] p-0.5">
+            <div className="hidden lg:flex items-center rounded-lg bg-[#0B1124] border border-[#1F2B4D] p-0.5">
               {(['en', 'ro'] as AppLanguage[]).map((lng) => (
                 <button
                   key={lng}
@@ -1227,6 +1284,8 @@ function QvizoraApp() {
             language={language}
             onProfileUpdated={setProfile}
             onStartSolo={(cat, opts) => createRoom('solo', cat, opts)}
+            onQuickMatch={handleQuickMatch}
+            quickMatching={quickMatching}
             onCreateRoom={createRoom}
             onJoinRoom={joinRoomByCode}
             onOpenQuests={() => {

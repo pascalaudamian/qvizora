@@ -57,7 +57,7 @@ export function TitleScreen({
                   key={lng}
                   type="button"
                   onClick={() => onLanguageChange(lng)}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase cursor-pointer transition ${
+                  className={`px-2.5 py-1.5 min-h-[32px] min-w-[34px] rounded-md text-[11px] font-bold uppercase cursor-pointer transition ${
                     language === lng ? 'bg-blue-500 text-white' : 'text-[#9AA7C7] hover:text-white'
                   }`}
                 >

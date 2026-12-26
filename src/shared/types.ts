@@ -522,6 +522,20 @@ export type ClientWsMessage =
         customPackOnly?: boolean;
       }
     | {
+        type: 'room:quick_match';
+        playerId: string;
+        username: string;
+        avatarId: string;
+        avatarColor: string;
+        equippedFrame?: string;
+        category: string;
+        language?: AppLanguage;
+        questionCount?: RoundCount;
+        timerPreset?: TimerPreset;
+        rating?: number;
+        customQuestions?: TriviaQuestion[];
+      }
+    | {
         type: 'room:join';
         roomCode: string;
         playerId: string;

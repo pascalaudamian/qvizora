@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Timer,
   Users,
+  Zap,
 } from 'lucide-react';
 import { DailySpinWheel } from './DailySpinWheel';
 import { soundFx } from '../lib/audio';
@@ -50,6 +51,8 @@ interface LobbyViewProps {
   language?: AppLanguage;
   onProfileUpdated?: (next: UserPublicProfile) => void;
   onStartSolo: (category: string, options?: CreateRoomOptions) => void;
+  onQuickMatch?: (category: string, options?: CreateRoomOptions) => void;
+  quickMatching?: boolean;
   onCreateRoom: (mode: GameMode, category: string, options?: CreateRoomOptions) => void;
   onJoinRoom: (code: string) => void;
   onOpenQuests?: () => void;
@@ -69,18 +72,18 @@ const ROOM_CARD_DELAYS = [
 ] as const;
 
 const CATEGORY_CARD_DELAYS = [
-  '[animation-delay:180ms]',
-  '[animation-delay:220ms]',
-  '[animation-delay:260ms]',
-  '[animation-delay:300ms]',
-  '[animation-delay:340ms]',
-  '[animation-delay:380ms]',
+  '[animation-delay:140ms]',
+  '[animation-delay:175ms]',
+  '[animation-delay:210ms]',
+  '[animation-delay:245ms]',
+  '[animation-delay:280ms]',
+  '[animation-delay:315ms]',
+  '[animation-delay:350ms]',
+  '[animation-delay:385ms]',
   '[animation-delay:420ms]',
-  '[animation-delay:460ms]',
-  '[animation-delay:500ms]',
-  '[animation-delay:540ms]',
-  '[animation-delay:580ms]',
-  '[animation-delay:620ms]',
+  '[animation-delay:455ms]',
+  '[animation-delay:490ms]',
+  '[animation-delay:525ms]',
 ] as const;
 
 export function LobbyView({
@@ -90,6 +93,8 @@ export function LobbyView({
   language = 'en',
   onProfileUpdated,
   onStartSolo,
+  onQuickMatch,
+  quickMatching = false,
   onCreateRoom,
   onJoinRoom,
   onOpenQuests,
@@ -168,7 +173,8 @@ export function LobbyView({
       {/* Hero Action Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Primary Play Card */}
-        <section className="lg:col-span-8 qvizora-panel rounded-2xl p-5 sm:p-7 flex flex-col justify-between gap-5 animate-qv-card-in">
+        <section className="lg:col-span-8 animate-qv-card-in">
+          <div className="h-full qvizora-panel qv-panel-hover hover:border-[#2F4273] rounded-2xl p-5 sm:p-7 flex flex-col justify-between gap-5">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA7C7]">
               <span className="text-[#22D3EE] font-semibold">{dict.lobby.liveArena}</span>
@@ -207,7 +213,7 @@ export function LobbyView({
                       soundFx.playLobbyClick('select');
                       setRoundCount(cnt);
                     }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-mono-nums font-bold transition-colors cursor-pointer ${
+                    className={`flex-1 py-2 min-h-[36px] sm:py-1.5 sm:min-h-0 rounded-lg text-xs font-mono-nums font-bold transition-colors cursor-pointer ${
                       roundCount === cnt
                         ? 'bg-[#17254A] text-white'
                         : 'text-[#9AA7C7] hover:text-white'
@@ -236,7 +242,7 @@ export function LobbyView({
                       soundFx.playLobbyClick('select');
                       setTimerPreset(preset);
                     }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`flex-1 py-2 min-h-[36px] sm:py-1.5 sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       timerPreset === preset
                         ? preset === 'turbo'
                           ? 'bg-amber-500/25 text-amber-200'
@@ -262,7 +268,7 @@ export function LobbyView({
                     soundFx.playLobbyClick('select');
                     setIsPublic(false);
                   }}
-                  className={`flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`flex-1 inline-flex items-center justify-center gap-1 py-2 min-h-[36px] sm:py-1.5 sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     !isPublic ? 'bg-[#17254A] text-white' : 'text-[#9AA7C7] hover:text-white'
                   }`}
                 >
@@ -275,7 +281,7 @@ export function LobbyView({
                     soundFx.playLobbyClick('select');
                     setIsPublic(true);
                   }}
-                  className={`flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`flex-1 inline-flex items-center justify-center gap-1 py-2 min-h-[36px] sm:py-1.5 sm:min-h-0 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     isPublic
                       ? 'bg-emerald-500/25 text-emerald-200'
                       : 'text-[#9AA7C7] hover:text-white'
@@ -321,10 +327,30 @@ export function LobbyView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
+              {onQuickMatch && (
+                <button
+                  type="button"
+                  disabled={quickMatching}
+                  onClick={() =>
+                    onQuickMatch(selectedCategory, {
+                      questionCount: roundCount,
+                      timerPreset,
+                    })
+                  }
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-display font-bold text-sm text-[#050814] bg-gradient-to-r from-[#F5B731] via-[#FDE68A] to-[#22D3EE] hover:brightness-110 hover:scale-[1.03] hover:-translate-y-0.5 active:scale-[0.97] shadow-[0_10px_28px_-10px_rgba(245,183,49,0.65)] transition-all duration-200 ease-out whitespace-nowrap cursor-pointer disabled:opacity-75 disabled:cursor-wait disabled:hover:scale-100 disabled:hover:translate-y-0"
+                >
+                  <Zap
+                    size={16}
+                    fill="currentColor"
+                    className={quickMatching ? 'animate-pulse' : ''}
+                  />
+                  {quickMatching ? dict.lobby.quickMatchFinding : dict.lobby.quickMatch}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onCreateRoom(roomMode, selectedCategory, presetOptions)}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-display font-bold text-sm text-white qvizora-gradient-btn whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-display font-bold text-sm text-white qvizora-gradient-btn hover:scale-[1.03] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 ease-out whitespace-nowrap cursor-pointer"
               >
                 {isPublic ? <Globe size={16} /> : <Users size={16} />}
                 {isPublic ? dict.lobby.createPublicRoom : dict.lobby.createRoom}
@@ -338,7 +364,7 @@ export function LobbyView({
                     timerPreset,
                   })
                 }
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl font-display font-semibold text-sm text-white bg-[#101933] border border-[#2F4273] hover:border-[#22D3EE] transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl font-display font-semibold text-sm text-white bg-[#101933] border border-[#2F4273] hover:border-[#22D3EE] hover:scale-[1.03] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 ease-out whitespace-nowrap cursor-pointer"
               >
                 <Play size={15} fill="currentColor" />
                 {dict.lobby.soloPractice}
@@ -362,10 +388,12 @@ export function LobbyView({
               );
             })}
           </div>
+          </div>
         </section>
 
         {/* Join Room Card */}
-        <section className="lg:col-span-4 qvizora-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5 animate-qv-card-in [animation-delay:75ms]">
+        <section className="lg:col-span-4 animate-qv-card-in [animation-delay:80ms]">
+          <div className="h-full qvizora-panel qv-panel-hover hover:border-[#2F4273] rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div>
             <h2 className="font-display font-bold text-xl text-white mb-2">
               {dict.lobby.joinFriend}
@@ -404,6 +432,7 @@ export function LobbyView({
             </span>
             <span aria-hidden="true">·</span>
             <span>{formatTimerShort(timerPreset)}</span>
+          </div>
           </div>
         </section>
       </div>
@@ -450,8 +479,9 @@ export function LobbyView({
               return (
                 <div
                   key={item.roomCode}
-                  className={`rounded-xl border border-[#1F2B4D] bg-[#080E20] hover:border-[#3B82F6]/60 transition-colors p-4 flex items-center justify-between gap-3 animate-qv-card-in ${delayClass}`}
+                  className={`animate-qv-card-in ${delayClass}`}
                 >
+                  <div className="h-full rounded-xl border border-[#1F2B4D] bg-[#080E20] hover:border-[#3B82F6]/70 hover:shadow-[0_12px_28px_-14px_rgba(59,130,246,0.4)] qv-mode-card p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono-nums font-bold text-sm text-white tracking-wider">
@@ -488,6 +518,7 @@ export function LobbyView({
                     {dict.common.join}
                     <ArrowRight size={13} />
                   </button>
+                  </div>
                 </div>
               );
             })}
@@ -629,7 +660,7 @@ export function LobbyView({
               soundFx.playLobbyClick('select');
               setSelectedCategory('All Categories');
             }}
-            className={`text-xs font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer hover:bg-[#101933] ${
               selectedCategory === 'All Categories'
                 ? 'text-[#22D3EE]'
                 : 'text-[#9AA7C7] hover:text-white'
@@ -645,33 +676,34 @@ export function LobbyView({
             const delayClass =
               CATEGORY_CARD_DELAYS[Math.min(idx, CATEGORY_CARD_DELAYS.length - 1)];
             return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  soundFx.playLobbyClick('select');
-                  setSelectedCategory(cat.name);
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer animate-qv-card-in ${delayClass} ${
-                  active
-                    ? 'bg-[#101B38] border-[#3B82F6]'
-                    : 'bg-[#0B1124]/85 border-[#1F2B4D] hover:border-[#2F4273]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="font-display font-bold text-sm text-white truncate">
-                    {translateCategoryName(cat.name, language)}
-                  </span>
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: cat.accent }}
-                    aria-hidden="true"
-                  />
-                </div>
-                <p className="text-xs text-[#9AA7C7] leading-relaxed line-clamp-2">
-                  {translateCategoryDescription(cat.name, cat.description, language)}
-                </p>
-              </button>
+              <div key={cat.id} className={`animate-qv-card-in ${delayClass}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playLobbyClick('select');
+                    setSelectedCategory(cat.name);
+                  }}
+                  className={`group w-full h-full text-left p-4 rounded-2xl border cursor-pointer qv-mode-card ${
+                    active
+                      ? 'bg-[#101B38] border-[#3B82F6] shadow-[0_12px_28px_-14px_rgba(59,130,246,0.5)]'
+                      : 'bg-[#0B1124]/85 border-[#1F2B4D] hover:bg-[#0E1730] hover:border-[#3B82F6]/55 hover:shadow-[0_12px_28px_-14px_rgba(34,211,238,0.25)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="font-display font-bold text-sm text-white truncate">
+                      {translateCategoryName(cat.name, language)}
+                    </span>
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0 transition-transform duration-200 group-hover:scale-125"
+                      style={{ backgroundColor: cat.accent }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="text-xs text-[#9AA7C7] leading-relaxed line-clamp-2">
+                    {translateCategoryDescription(cat.name, cat.description, language)}
+                  </p>
+                </button>
+              </div>
             );
           })}
         </div>

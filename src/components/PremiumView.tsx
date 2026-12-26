@@ -324,7 +324,7 @@ export const PremiumView: React.FC<PremiumViewProps> = ({
               soundFx.playClick('subtle');
               onOpenProfile();
             }}
-            className="text-xs font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer"
+            className="inline-flex items-center min-h-[34px] px-2 py-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer shrink-0"
           >
             {isRo ? 'Statisticile mele →' : 'Open My Stats →'}
           </button>

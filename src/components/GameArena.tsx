@@ -243,6 +243,10 @@ export function GameArena({
     secondsDisplay <= 4 ? '#F43F5E' : secondsDisplay <= 8 ? '#F5B731' : diffCfg.color;
 
   const myRevealResult = room.reveal?.playerResults[currentPlayerId] || null;
+  const isMyRevealTurn = !isTurnMode || room.currentTurnPlayerId === currentPlayerId;
+  const isMyCorrectReveal = room.status === 'reveal' && Boolean(myRevealResult?.isCorrect);
+  const isMyWrongReveal =
+    room.status === 'reveal' && Boolean(myRevealResult && !myRevealResult.isCorrect && isMyRevealTurn);
   const currentStreakTier = me ? getStreakTier(me.streak) : null;
   const celebratedTier =
     room.status === 'reveal' &&
@@ -391,7 +395,13 @@ export function GameArena({
             {/* Timer + Question Card */}
             <section
               key={room.currentQuestionIndex}
-              className="qvizora-panel rounded-2xl p-5 sm:p-8 animate-qv-enter relative overflow-hidden"
+              className={`qvizora-panel rounded-2xl p-5 sm:p-8 animate-qv-enter relative overflow-hidden transition-colors duration-300 ${
+                isMyCorrectReveal
+                  ? 'border-emerald-400/60! shadow-[0_0_28px_-12px_rgba(52,211,153,0.55)]'
+                  : isMyWrongReveal
+                  ? 'border-rose-400/60! shadow-[0_0_26px_-12px_rgba(244,63,94,0.55)]'
+                  : ''
+              }`}
             >
               {/* Top smooth timer bar */}
               <div className="absolute top-0 left-0 right-0 h-1 bg-[#162140]">
@@ -535,22 +545,33 @@ export function GameArena({
                   keyBadgeClass = 'bg-[#3B82F6] text-white';
                 } else if (room.status === 'reveal') {
                   if (isCorrect) {
-                    borderClass = 'border-emerald-400 bg-emerald-500/15';
+                    borderClass = myRevealResult?.isCorrect
+                      ? 'border-emerald-300 bg-emerald-500/18 animate-qv-correct-pulse'
+                      : 'border-emerald-400/80 bg-emerald-500/12';
                     textClass = 'text-emerald-100';
                     keyBadgeClass = 'bg-emerald-500 text-[#050814]';
                   } else if (isWrongPick) {
-                    borderClass = 'border-rose-400 bg-rose-500/15 animate-qv-shake';
+                    borderClass = 'border-rose-400 bg-rose-500/18 animate-qv-wrong-shake';
                     textClass = 'text-rose-100';
                     keyBadgeClass = 'bg-rose-500 text-white';
                   } else {
-                    borderClass = 'border-[#1A2542] bg-[#070C1A] opacity-60';
+                    borderClass = 'border-[#1A2542] bg-[#070C1A] opacity-55';
                   }
                 }
 
                 const showStreakRing = Boolean(isCorrect && celebratedTier && myRevealResult?.isCorrect);
+                const showCorrectRing = Boolean(
+                  room.status === 'reveal' && isCorrect && myRevealResult?.isCorrect && !showStreakRing
+                );
 
                 return (
                   <div key={idx} className="relative">
+                    {showCorrectRing && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -inset-1 rounded-[18px] border-2 border-emerald-400/80 animate-qv-correct-ring shadow-[0_0_24px_-4px_rgba(52,211,153,0.6)]"
+                      />
+                    )}
                     {showStreakRing && celebratedTier && (
                       <span
                         aria-hidden="true"
@@ -610,7 +631,15 @@ export function GameArena({
 
             {/* Reveal feedback & explanation */}
             {room.status === 'reveal' && room.reveal && (
-              <div className="qvizora-panel-elevated rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-qv-enter">
+              <div
+                className={`qvizora-panel-elevated rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  isMyCorrectReveal
+                    ? 'border-emerald-400/65! animate-qv-correct-pulse'
+                    : isMyWrongReveal
+                    ? 'border-rose-400/65! animate-qv-panel-wrong'
+                    : 'animate-qv-enter'
+                }`}
+              >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 font-display font-bold text-base">
                     {myRevealResult?.isCorrect ? (

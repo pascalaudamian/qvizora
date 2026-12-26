@@ -10,7 +10,11 @@ import { TournamentManager } from './src/server/tournaments';
 import crypto from 'crypto';
 import { AntiCheatGuard } from './src/server/antiCheat';
 import { AnalyticsStore } from './src/server/analytics';
-import { MatchmakingService, type MatchPairing } from './src/server/matchmaking';
+import {
+  MatchmakingService,
+  createBotOpponent,
+  type MatchPairing,
+} from './src/server/matchmaking';
 import { requireAdminHttp, requireAuthHttp } from './src/server/authVerify';
 import { StripeBillingService } from './src/server/stripeBilling';
 import {
@@ -1091,6 +1095,21 @@ const createRoomSchema = z.object({
   customPackOnly: z.boolean().optional(),
 });
 
+const quickMatchSchema = z.object({
+  type: z.literal('room:quick_match'),
+  playerId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+  username: z.string().trim().min(2).max(24),
+  avatarId: z.string().min(1).max(32),
+  avatarColor: z.string().min(4).max(16),
+  equippedFrame: z.string().max(32).optional(),
+  category: z.string().min(2).max(64),
+  language: z.enum(['en', 'ro']).optional(),
+  questionCount: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
+  timerPreset: z.enum(['relaxed', 'standard', 'turbo']).optional(),
+  rating: z.number().min(0).max(5000).optional(),
+  customQuestions: z.array(z.any()).max(100).optional(),
+});
+
 const joinRoomSchema = z.object({
   type: z.literal('room:join'),
   roomCode: z.string().trim().min(4).max(12),
@@ -1766,6 +1785,207 @@ async function bootstrap() {
         } else {
           broadcastRoom(room);
         }
+        return;
+      }
+
+      if (msg.type === 'room:quick_match') {
+        if (!antiCheat.rateLimiter.allow(`qmatch:${wsId}`, 4, 10000)) {
+          antiCheat.recordEvent('rate_limit', wsId, 'Quick match rate limit exceeded', {
+            severity: 'low',
+            actionTaken: 'rate_limited',
+          });
+          sendJson(ws, { type: 'room:error', message: 'Starting matches too quickly. Please wait a moment.' });
+          return;
+        }
+        const parsed = quickMatchSchema.safeParse(msg);
+        if (!parsed.success) {
+          sendJson(ws, { type: 'room:error', message: 'Invalid quick match parameters.' });
+          return;
+        }
+        const data = parsed.data;
+        const language: AppLanguage = data.language === 'ro' ? 'ro' : 'en';
+        const questionCount: RoundCount = data.questionCount ?? 10;
+        const timerPreset: TimerPreset = data.timerPreset ?? 'standard';
+        const safeCategory = sanitizeText(data.category);
+        analytics.recordPlayerActivity(data.playerId);
+
+        // Detach previous socket room binding if switching rooms
+        const detachPreviousSocket = (nextRoomCode: string) => {
+          const prevMeta = socketMeta.get(ws);
+          if (prevMeta && prevMeta.roomCode !== nextRoomCode) {
+            const prevRoom = rooms.get(prevMeta.roomCode);
+            const prevPlayer = prevRoom?.players.get(prevMeta.playerId);
+            if (prevPlayer && prevPlayer.socket === ws) {
+              prevPlayer.socket = null;
+              prevPlayer.connected = false;
+              prevPlayer.lastSeenAt = Date.now();
+              if (prevRoom) broadcastRoom(prevRoom);
+            }
+          }
+        };
+
+        // Prefer joining a real open public waiting lobby in the same language
+        let bestLobby: ServerRoom | null = null;
+        let bestScore = -1;
+        for (const candidate of rooms.values()) {
+          if (candidate.status !== 'waiting' || !candidate.isPublic || candidate.isRanked) continue;
+          if (candidate.language !== language) continue;
+          if (candidate.players.size >= candidate.maxPlayers) continue;
+          if (candidate.players.has(data.playerId)) continue;
+          const humanCount = Array.from(candidate.players.values()).filter((p) => !p.isBot && p.connected).length;
+          if (humanCount === 0) continue;
+
+          let score = 1;
+          if (candidate.category === safeCategory) score += 10;
+          else if (candidate.category === 'All Categories' || safeCategory === 'All Categories') score += 5;
+          if (candidate.questionCount === questionCount) score += 2;
+          if (score > bestScore) {
+            bestScore = score;
+            bestLobby = candidate;
+          }
+        }
+
+        if (bestLobby) {
+          const joiner: ServerPlayer = {
+            playerId: data.playerId,
+            username: sanitizeText(data.username),
+            avatarId: data.avatarId,
+            avatarColor: data.avatarColor,
+            equippedFrame: data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined,
+            isHost: false,
+            isReady: true,
+            connected: true,
+            isBot: false,
+            score: 0,
+            streak: 0,
+            bestStreak: 0,
+            correctCount: 0,
+            totalResponseMs: 0,
+            answeredCount: 0,
+            hasAnsweredCurrent: false,
+            lastPointsDelta: 0,
+            lastAnswerCorrect: null,
+            socket: ws,
+            answers: new Map(),
+            usedLifelinesSet: new Set(),
+            lastSeenAt: Date.now(),
+          };
+          detachPreviousSocket(bestLobby.roomCode);
+          bestLobby.players.set(joiner.playerId, joiner);
+          bestLobby.turnOrder.push(joiner.playerId);
+          socketMeta.set(ws, { roomCode: bestLobby.roomCode, playerId: joiner.playerId });
+          broadcastRoom(bestLobby);
+          return;
+        }
+
+        // No open human lobby — launch an instant 1v1 casual match vs an AI challenger
+        if (rooms.size >= MAX_ACTIVE_ROOMS) {
+          sendJson(ws, { type: 'room:error', message: 'Server is at capacity. Please try again shortly.' });
+          return;
+        }
+        const roomCode = generateRoomCode();
+        const customQs = validateCustomQuestions(data.customQuestions);
+        const questions = selectMatchQuestions(safeCategory, customQs, false, language, questionCount);
+        const bot = createBotOpponent(data.rating ?? DEFAULT_MMR);
+
+        const host: ServerPlayer = {
+          playerId: data.playerId,
+          username: sanitizeText(data.username),
+          avatarId: data.avatarId,
+          avatarColor: data.avatarColor,
+          equippedFrame: data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined,
+          isHost: true,
+          isReady: true,
+          connected: true,
+          isBot: false,
+          score: 0,
+          streak: 0,
+          bestStreak: 0,
+          correctCount: 0,
+          totalResponseMs: 0,
+          answeredCount: 0,
+          hasAnsweredCurrent: false,
+          lastPointsDelta: 0,
+          lastAnswerCorrect: null,
+          socket: ws,
+          answers: new Map(),
+          usedLifelinesSet: new Set(),
+          lastSeenAt: Date.now(),
+        };
+
+        const botPlayer: ServerPlayer = {
+          playerId: bot.playerId,
+          username: bot.username,
+          avatarId: bot.avatarId,
+          avatarColor: bot.avatarColor,
+          isHost: false,
+          isReady: true,
+          connected: true,
+          isBot: true,
+          botTargetAccuracy: bot.targetAccuracy,
+          rating: bot.rating,
+          league: bot.league,
+          score: 0,
+          streak: 0,
+          bestStreak: 0,
+          correctCount: 0,
+          totalResponseMs: 0,
+          answeredCount: 0,
+          hasAnsweredCurrent: false,
+          lastPointsDelta: 0,
+          lastAnswerCorrect: null,
+          suspiciousFlags: 0,
+          socket: null,
+          answers: new Map(),
+          usedLifelinesSet: new Set(),
+          lastSeenAt: Date.now(),
+        };
+
+        const room: ServerRoom = {
+          roomCode,
+          hostId: host.playerId,
+          mode: 'multiplayer_classic',
+          category: safeCategory,
+          language,
+          isPublic: false,
+          questionCount,
+          timerPreset,
+          isRanked: false,
+          isBotMatch: true,
+          seasonKey: getCurrentSeasonKey(),
+          packTitle: null,
+          maxPlayers: 2,
+          status: 'waiting',
+          questions,
+          currentQuestionIndex: 0,
+          currentQuestionToken: null,
+          currentTurnPlayerId: null,
+          turnOrder: [host.playerId, botPlayer.playerId],
+          turnPointer: 0,
+          countdownEndsAt: null,
+          questionStartedAt: null,
+          questionEndsAt: null,
+          revealEndsAt: null,
+          startedAt: null,
+          finishedAt: null,
+          lastReveal: null,
+          lastLifelineNotice: null,
+          rewardReceipts: {},
+          rematchInvite: null,
+          sourceRoomCode: null,
+          players: new Map([
+            [host.playerId, host],
+            [botPlayer.playerId, botPlayer],
+          ]),
+          timers: {},
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+
+        detachPreviousSocket(roomCode);
+        rooms.set(roomCode, room);
+        socketMeta.set(ws, { roomCode, playerId: host.playerId });
+        beginCountdown(room, customQs, false);
         return;
       }
 

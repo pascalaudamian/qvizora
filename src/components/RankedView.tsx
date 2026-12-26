@@ -186,7 +186,7 @@ export const RankedView: React.FC<RankedViewProps> = ({
                   soundFx.playClick('subtle');
                   onOpenLeaderboard();
                 }}
-                className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer"
+                className="inline-flex items-center min-h-[34px] py-1.5 text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer"
               >
                 View Global Top 100 →
               </button>
@@ -194,7 +194,7 @@ export const RankedView: React.FC<RankedViewProps> = ({
           </div>
 
           {/* Current Standing Card */}
-          <div className="rounded-2xl bg-[#070B19]/80 border border-white/10 p-5 min-w-[270px] space-y-3">
+          <div className="rounded-2xl bg-[#070B19]/80 border border-white/10 p-5 w-full md:w-auto md:min-w-[270px] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
                 Current Tier
@@ -278,7 +278,7 @@ export const RankedView: React.FC<RankedViewProps> = ({
                     onLanguageChange(lang);
                   }}
                   disabled={queueStatus.inQueue}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer transition ${
+                  className={`px-3 py-1.5 min-h-[34px] min-w-[38px] rounded-lg text-xs font-bold uppercase cursor-pointer transition ${
                     language === lang
                       ? 'bg-blue-500 text-white shadow'
                       : 'text-slate-300 hover:text-white'

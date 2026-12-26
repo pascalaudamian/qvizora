@@ -335,7 +335,7 @@ export function TournamentView({
                 soundFx.playLobbyClick('default');
                 void loadActiveTournaments();
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9AA7C7] hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold text-[#9AA7C7] hover:text-white hover:bg-[#101933] transition-colors cursor-pointer"
             >
               <RefreshCw size={13} className={loadingList ? 'animate-spin' : ''} />
               {dict.common.refresh}
