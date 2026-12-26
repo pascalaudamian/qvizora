@@ -16,6 +16,16 @@ interface DailyCheckInCardProps {
   onProfileUpdated: (next: UserPublicProfile) => void;
 }
 
+const DAY_TILE_DELAYS = [
+  '[animation-delay:40ms]',
+  '[animation-delay:85ms]',
+  '[animation-delay:130ms]',
+  '[animation-delay:175ms]',
+  '[animation-delay:220ms]',
+  '[animation-delay:265ms]',
+  '[animation-delay:310ms]',
+] as const;
+
 export function DailyCheckInCard({ uid, profile, onProfileUpdated }: DailyCheckInCardProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [claiming, setClaiming] = useState(false);
@@ -82,8 +92,14 @@ export function DailyCheckInCard({ uid, profile, onProfileUpdated }: DailyCheckI
               Daily Check-In Streak
             </h2>
             <span className="text-xs text-[#647499]">·</span>
-            <span className="text-xs font-mono-nums font-semibold text-[#F5B731] inline-flex items-center gap-1">
-              <Flame size={13} />
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-xs font-mono-nums font-semibold inline-flex items-center gap-1 border ${
+                status.effectiveStreak > 0
+                  ? 'bg-[#F5B731]/12 border-[#F5B731]/40 text-[#F5B731] qv-streak-badge-pulse'
+                  : 'bg-[#070C1B] border-[#1F2B4D] text-[#F5B731] animate-qv-badge-enter'
+              }`}
+            >
+              <Flame size={13} className={status.effectiveStreak > 0 ? 'animate-pulse' : ''} />
               {status.effectiveStreak} {status.effectiveStreak === 1 ? 'Day' : 'Days'} Active
             </span>
           </div>
@@ -152,16 +168,21 @@ export function DailyCheckInCard({ uid, profile, onProfileUpdated }: DailyCheckI
 
       {/* 7-Day Escalating Reward Ladder */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-        {DAILY_CHECK_IN_REWARDS.map((tier) => {
+        {DAILY_CHECK_IN_REWARDS.map((tier, idx) => {
           const isClaimed =
             tier.day <= completedDaysInCycle ||
             (!status.canClaim && tier.day === status.cycleDayIndex);
           const isTodayTarget = status.canClaim && tier.day === status.cycleDayIndex;
+          const delayClass = DAY_TILE_DELAYS[Math.min(idx, DAY_TILE_DELAYS.length - 1)];
 
           return (
             <div
               key={tier.day}
-              className={`relative rounded-xl border p-3 flex flex-col justify-between gap-2.5 transition-colors ${
+              className={`relative rounded-xl border p-3 flex flex-col justify-between gap-2.5 transition-colors ${delayClass} ${
+                isTodayTarget
+                  ? 'qv-streak-badge-pulse'
+                  : 'animate-qv-badge-enter'
+              } ${
                 isClaimed
                   ? 'bg-emerald-500/10 border-emerald-500/40'
                   : isTodayTarget

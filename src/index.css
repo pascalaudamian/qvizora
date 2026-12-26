@@ -474,6 +474,82 @@ body,
   will-change: transform, opacity;
 }
 
+@keyframes qv-badge-scale-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.86);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes qv-streak-glow-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 183, 49, 0.12), 0 0 12px -4px rgba(245, 183, 49, 0.25);
+  }
+  50% {
+    transform: scale(1.025);
+    box-shadow: 0 0 0 2px rgba(245, 183, 49, 0.22), 0 0 22px -2px rgba(245, 183, 49, 0.45);
+  }
+}
+
+@keyframes qv-streak-magenta-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(217, 70, 239, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(217, 70, 239, 0.42), 0 10px 26px -10px rgba(217, 70, 239, 0.48);
+  }
+}
+
+@keyframes qv-mastery-avatar-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-qv-badge-enter {
+  animation: qv-badge-scale-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.qv-streak-badge-pulse {
+  animation:
+    qv-badge-scale-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards,
+    qv-streak-glow-pulse 2.8s ease-in-out 440ms infinite;
+  will-change: transform, box-shadow;
+}
+
+.qv-streak-magenta-pulse {
+  animation:
+    qv-badge-scale-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards,
+    qv-streak-magenta-pulse 3.1s ease-in-out 460ms infinite;
+  will-change: transform, box-shadow;
+}
+
+.qv-mastery-frame-in {
+  animation: qv-badge-scale-in 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.qv-mastery-avatar-in {
+  animation: qv-mastery-avatar-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-qv-enter,
   .animate-qv-pop,
@@ -492,6 +568,11 @@ body,
   .qv-holo-card::after,
   .qv-holo-float,
   .qv-holo-halo,
+  .animate-qv-badge-enter,
+  .qv-streak-badge-pulse,
+  .qv-streak-magenta-pulse,
+  .qv-mastery-frame-in,
+  .qv-mastery-avatar-in,
   .arena-backdrop::before,
   .arena-backdrop::after {
     animation: none !important;

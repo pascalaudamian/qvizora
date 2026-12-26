@@ -58,6 +58,17 @@ interface ProfileViewProps {
   onPlayCategory?: (categoryName: string) => void;
 }
 
+const BADGE_ENTER_DELAYS = [
+  '[animation-delay:0ms]',
+  '[animation-delay:45ms]',
+  '[animation-delay:90ms]',
+  '[animation-delay:135ms]',
+  '[animation-delay:180ms]',
+  '[animation-delay:225ms]',
+  '[animation-delay:270ms]',
+  '[animation-delay:315ms]',
+] as const;
+
 export function ProfileView({
   user,
   profile,
@@ -274,14 +285,23 @@ export function ProfileView({
           { label: 'Accuracy', value: `${accuracyPct}%`, color: '#22D3EE' },
           { label: 'Avg. Speed', value: formatResponseTime(profile.avgResponseMs), color: '#A855F7' },
           { label: 'Best Streak', value: String(profile.bestStreak), color: '#D946EF' },
-        ].map((stat) => (
-          <div key={stat.label} className="qvizora-panel rounded-2xl p-4">
-            <div className="text-xs text-[#9AA7C7] mb-1">{stat.label}</div>
-            <div className="font-mono-nums font-bold text-xl" style={{ color: stat.color }}>
-              {stat.value}
+        ].map((stat, idx) => {
+          const isStreakHighlight = stat.label === 'Best Streak' && profile.bestStreak > 0;
+          const delayClass = BADGE_ENTER_DELAYS[Math.min(idx, BADGE_ENTER_DELAYS.length - 1)];
+          return (
+            <div
+              key={stat.label}
+              className={`qvizora-panel rounded-2xl p-4 ${delayClass} ${
+                isStreakHighlight ? 'qv-streak-magenta-pulse border-[#D946EF]/45!' : 'animate-qv-badge-enter'
+              }`}
+            >
+              <div className="text-xs text-[#9AA7C7] mb-1">{stat.label}</div>
+              <div className="font-mono-nums font-bold text-xl" style={{ color: stat.color }}>
+                {stat.value}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
 
       {/* Competitive League + Preferences Row */}
@@ -594,7 +614,7 @@ export function ProfileView({
               ...ACHIEVEMENT_BADGES.map((b) => ({ ...b, tag: 'Achievement' })),
               ...SHOP_BADGES.map((b) => ({ ...b, tag: 'Shop' })),
               ...PREMIUM_ACHIEVEMENTS.map((b) => ({ ...b, tag: 'Premium' })),
-            ].map((badge) => {
+            ].map((badge, idx) => {
               const unlocked =
                 profile.badges.includes(badge.id) ||
                 (badge.id === 'prem-patron' && isPremium) ||
@@ -602,12 +622,22 @@ export function ProfileView({
                 (badge.id === 'prem-customizer' &&
                   activeTheme !== 'default' &&
                   Boolean(profile.equippedFrame && profile.equippedFrame !== 'none'));
+              const isStreakBadge = unlocked && /streak/i.test(badge.id);
+              const delayClass = BADGE_ENTER_DELAYS[Math.min(idx, BADGE_ENTER_DELAYS.length - 1)];
               return (
                 <div
                   key={badge.id}
-                  className={`p-4 rounded-xl border transition-opacity ${
+                  className={`p-4 rounded-xl border transition-opacity ${delayClass} ${
+                    isStreakBadge
+                      ? 'qv-streak-magenta-pulse'
+                      : unlocked
+                      ? 'qv-streak-badge-pulse'
+                      : 'animate-qv-badge-enter'
+                  } ${
                     unlocked
-                      ? 'bg-[#101933] border-[#F5B731]/50'
+                      ? isStreakBadge
+                        ? 'bg-[#171235] border-[#D946EF]/60'
+                        : 'bg-[#101933] border-[#F5B731]/50'
                       : 'bg-[#070C1B] border-[#1A2542] opacity-55'
                   }`}
                 >
@@ -617,7 +647,7 @@ export function ProfileView({
                     </span>
                     <span
                       className="text-[11px] font-semibold"
-                      style={{ color: unlocked ? '#F5B731' : '#647499' }}
+                      style={{ color: unlocked ? (isStreakBadge ? '#E879F9' : '#F5B731') : '#647499' }}
                     >
                       {unlocked ? 'Unlocked' : badge.tag}
                     </span>

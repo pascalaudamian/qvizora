@@ -26,6 +26,21 @@ interface CategoryMasteryTrackerProps {
   onPlayCategory?: (categoryName: string) => void;
 }
 
+const MASTERY_CARD_DELAYS = [
+  '[animation-delay:0ms]',
+  '[animation-delay:40ms]',
+  '[animation-delay:80ms]',
+  '[animation-delay:120ms]',
+  '[animation-delay:160ms]',
+  '[animation-delay:200ms]',
+  '[animation-delay:240ms]',
+  '[animation-delay:280ms]',
+  '[animation-delay:320ms]',
+  '[animation-delay:360ms]',
+  '[animation-delay:400ms]',
+  '[animation-delay:440ms]',
+] as const;
+
 export function CategoryMasteryTracker({
   uid,
   profile,
@@ -238,16 +253,18 @@ export function CategoryMasteryTracker({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {visibleRows.map((row) => {
+          {visibleRows.map((row, idx) => {
             const displayCat = translateCategoryName(row.category.name, language);
             const displayFrameTitle =
               (isRo ? row.frame?.titleRo : row.frame?.title) || row.frame?.title || displayCat;
             const busy = busyFrameId === row.frameId;
+            const delayClass =
+              MASTERY_CARD_DELAYS[Math.min(idx, MASTERY_CARD_DELAYS.length - 1)];
 
             return (
               <div
                 key={row.category.id}
-                className={`rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3.5 hover:z-30 focus-within:z-30 ${
+                className={`rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3.5 hover:z-30 focus-within:z-30 qv-mastery-frame-in ${delayClass} ${
                   row.equipped
                     ? 'qv-holo-card bg-[#101933] border-[#F5B731]/70'
                     : row.unlocked
@@ -258,7 +275,7 @@ export function CategoryMasteryTracker({
                 <div className="relative z-20 flex items-center gap-3.5 min-w-0">
                   {row.unlocked ? (
                     <div
-                      className="relative group/badge shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded-2xl"
+                      className={`relative group/badge shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded-2xl qv-mastery-avatar-in ${delayClass}`}
                       tabIndex={0}
                       aria-describedby={`mastery-tip-${row.category.id}`}
                     >
