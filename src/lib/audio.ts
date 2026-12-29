@@ -1,11 +1,62 @@
 export type ClickVariant = 'default' | 'select' | 'primary' | 'subtle';
 
+export interface AudioSettings {
+  volume: number;
+  uiClicks: boolean;
+  timerTicks: boolean;
+  matchFeedback: boolean;
+}
+
+export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
+  volume: 0.88,
+  uiClicks: true,
+  timerTicks: true,
+  matchFeedback: true,
+};
+
+const AUDIO_SETTINGS_KEY = 'qvizora_audio_settings';
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_AUDIO_SETTINGS.volume;
+  return Math.max(0, Math.min(1, Math.round(value * 100) / 100));
+}
+
+function readStoredSettings(): AudioSettings {
+  try {
+    const raw = localStorage.getItem(AUDIO_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_AUDIO_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<AudioSettings>;
+    return {
+      volume:
+        typeof parsed.volume === 'number'
+          ? clampVolume(parsed.volume)
+          : DEFAULT_AUDIO_SETTINGS.volume,
+      uiClicks:
+        typeof parsed.uiClicks === 'boolean'
+          ? parsed.uiClicks
+          : DEFAULT_AUDIO_SETTINGS.uiClicks,
+      timerTicks:
+        typeof parsed.timerTicks === 'boolean'
+          ? parsed.timerTicks
+          : DEFAULT_AUDIO_SETTINGS.timerTicks,
+      matchFeedback:
+        typeof parsed.matchFeedback === 'boolean'
+          ? parsed.matchFeedback
+          : DEFAULT_AUDIO_SETTINGS.matchFeedback,
+    };
+  } catch {
+    return { ...DEFAULT_AUDIO_SETTINGS };
+  }
+}
+
 class QvizoraAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
+  private settings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };
+  private listeners = new Set<() => void>();
 
   private semitoneRatio(semitones: number): number {
     return Math.pow(2, semitones / 12);
@@ -14,9 +65,76 @@ class QvizoraAudioEngine {
   constructor() {
     try {
       this.muted = localStorage.getItem('qvizora_muted') === '1';
+      this.settings = readStoredSettings();
     } catch {
       this.muted = false;
+      this.settings = { ...DEFAULT_AUDIO_SETTINGS };
     }
+  }
+
+  private emitChange(): void {
+    this.listeners.forEach((listener) => {
+      try {
+        listener();
+      } catch {
+        // ignore subscriber errors
+      }
+    });
+  }
+
+  private persistSettings(): void {
+    try {
+      localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      // ignore storage restrictions
+    }
+  }
+
+  private applyMasterGain(): void {
+    if (!this.masterGain || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const target = this.muted || this.settings.volume <= 0 ? 0.0001 : Math.max(0.0001, this.settings.volume);
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setTargetAtTime(target, now, 0.015);
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public getSettings(): AudioSettings {
+    return { ...this.settings };
+  }
+
+  public updateSettings(patch: Partial<AudioSettings>): AudioSettings {
+    const next: AudioSettings = {
+      volume:
+        typeof patch.volume === 'number' ? clampVolume(patch.volume) : this.settings.volume,
+      uiClicks:
+        typeof patch.uiClicks === 'boolean' ? patch.uiClicks : this.settings.uiClicks,
+      timerTicks:
+        typeof patch.timerTicks === 'boolean' ? patch.timerTicks : this.settings.timerTicks,
+      matchFeedback:
+        typeof patch.matchFeedback === 'boolean'
+          ? patch.matchFeedback
+          : this.settings.matchFeedback,
+    };
+    this.settings = next;
+    this.persistSettings();
+    this.applyMasterGain();
+    this.emitChange();
+    return { ...next };
+  }
+
+  public resetSettings(): AudioSettings {
+    this.settings = { ...DEFAULT_AUDIO_SETTINGS };
+    this.persistSettings();
+    this.applyMasterGain();
+    this.emitChange();
+    return { ...this.settings };
   }
 
   public isMuted(): boolean {
@@ -30,11 +148,8 @@ class QvizoraAudioEngine {
     } catch {
       // ignore storage restrictions
     }
-    if (this.masterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(mute ? 0.0001 : 0.88, now, 0.015);
-    }
+    this.applyMasterGain();
+    this.emitChange();
   }
 
   public toggleMute(): boolean {
@@ -70,7 +185,9 @@ class QvizoraAudioEngine {
       compressor.release.setValueAtTime(0.14, this.ctx.currentTime);
 
       const master = this.ctx.createGain();
-      master.gain.setValueAtTime(this.muted ? 0.0001 : 0.88, this.ctx.currentTime);
+      const initialGain =
+        this.muted || this.settings.volume <= 0 ? 0.0001 : Math.max(0.0001, this.settings.volume);
+      master.gain.setValueAtTime(initialGain, this.ctx.currentTime);
 
       master.connect(compressor);
       compressor.connect(this.ctx.destination);
@@ -225,6 +342,7 @@ class QvizoraAudioEngine {
 
   /** Tactile synthesized UI clicks for lobby controls, tabs, and CTAs. */
   public playClick(variant: ClickVariant = 'default'): void {
+    if (!this.settings.uiClicks) return;
     switch (variant) {
       case 'select':
         this.tone(680, 0.045, 'sine', 0.05, 0, 960, 0.005);
@@ -254,6 +372,7 @@ class QvizoraAudioEngine {
 
   /** Confident lock-in synth when submitting an answer. */
   public playLockIn(): void {
+    if (!this.settings.matchFeedback) return;
     this.tone(440, 0.08, 'sine', 0.07, 0, 587.33, 0.006);
     this.tone(659.25, 0.12, 'triangle', 0.055, 0.042, undefined, 0.008);
     this.noiseBurst(0.015, 0.022, 'bandpass', 2100, 0, 2.5);
@@ -261,6 +380,7 @@ class QvizoraAudioEngine {
 
   /** Pre-match / pre-duel countdown ticks (3, 2, 1, GO!). */
   public playCountdownTick(final = false): void {
+    if (!this.settings.timerTicks) return;
     if (final) {
       // Energetic start chord + tight bass punch
       this.tone(130.81, 0.24, 'sine', 0.11, 0, 65.41, 0.005);
@@ -279,12 +399,14 @@ class QvizoraAudioEngine {
 
   /** Gentle mid-round clock tick for steady pacing. */
   public playTimerTick(): void {
+    if (!this.settings.timerTicks) return;
     this.noiseBurst(0.016, 0.022, 'bandpass', 2600, 0, 4.0);
     this.tone(420, 0.032, 'sine', 0.018, 0, 390, 0.004);
   }
 
   /** Escalating urgent tick for the final seconds of a question timer. */
   public playUrgentTick(secondsLeft = 4): void {
+    if (!this.settings.timerTicks) return;
     const clamped = Math.max(1, Math.min(5, secondsLeft));
     const pitchMap: Record<number, number> = {
       5: 740,
@@ -307,6 +429,7 @@ class QvizoraAudioEngine {
 
   /** Bright bell-layered chime with musical major-scale pitch modulation for streaks. */
   public playCorrect(streak = 1): void {
+    if (!this.settings.matchFeedback) return;
     const safeStreak = Math.max(1, Math.floor(streak || 1));
     const tier = Math.min(safeStreak - 1, 9);
     // Ascending major-scale semitone steps (C5 -> D5 -> E5 -> F5 -> G5 -> A5 -> B5 -> C6 -> D6 -> E6)
@@ -341,6 +464,7 @@ class QvizoraAudioEngine {
 
   /** Dedicated shimmering synthesizer fanfare with upward key modulation for streaks (2x+). */
   public playStreakBonus(streak = 2): void {
+    if (!this.settings.matchFeedback) return;
     const safeStreak = Math.floor(streak || 0);
     if (safeStreak < 2) return;
 
@@ -384,6 +508,7 @@ class QvizoraAudioEngine {
 
   /** Filtered descending synth buzzer with steeper pitch dive when breaking an active streak. */
   public playWrong(brokenStreak = 0): void {
+    if (!this.settings.matchFeedback) return;
     const safeBroken = Math.max(0, Math.floor(brokenStreak || 0));
     const tension = Math.min(Math.max(safeBroken - 1, 0), 8);
     // Higher starting pitch and deeper drop-off make breaking a high streak unmistakably dramatic
@@ -426,6 +551,7 @@ class QvizoraAudioEngine {
 
   /** Distinctive synth cues when activating match lifelines. */
   public playLifeline(type: 'fiftyFifty' | 'extraTime' = 'fiftyFifty'): void {
+    if (!this.settings.matchFeedback) return;
     if (type === 'fiftyFifty') {
       this.noiseBurst(0.14, 0.038, 'bandpass', 1600, 0, 2.8);
       this.filteredTone(980, 0.16, 'sawtooth', 0.04, 'bandpass', 1400, 0, 320, 2.5);
@@ -440,6 +566,7 @@ class QvizoraAudioEngine {
 
   /** Celebratory podium & tournament champion fanfare. */
   public playVictory(): void {
+    if (!this.settings.matchFeedback) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, i) => {
       const delay = i * 0.095;
@@ -451,6 +578,22 @@ class QvizoraAudioEngine {
     this.tone(1318.51, 0.62, 'sine', 0.06, 0.44, undefined, 0.02);
     this.tone(1567.98, 0.64, 'sine', 0.04, 0.46, undefined, 0.025);
     this.noiseBurst(0.24, 0.022, 'highpass', 5000, 0.42, 0.7);
+  }
+
+  /** Preview chime for testing current master volume in the audio settings modal. */
+  public previewChime(): void {
+    if (this.muted || this.settings.volume <= 0) return;
+    this.tone(523.25, 0.16, 'triangle', 0.075, 0, undefined, 0.008);
+    this.tone(659.25, 0.18, 'triangle', 0.068, 0.06, undefined, 0.008);
+    this.tone(783.99, 0.24, 'sine', 0.065, 0.12, undefined, 0.008);
+  }
+
+  /** Preview woodblock tick for testing countdown/timer volume in the audio settings modal. */
+  public previewTick(): void {
+    if (this.muted || this.settings.volume <= 0) return;
+    this.tone(587.33, 0.1, 'triangle', 0.075, 0, 554.37, 0.005);
+    this.tone(1174.66, 0.06, 'sine', 0.024, 0, undefined, 0.004);
+    this.noiseBurst(0.016, 0.026, 'bandpass', 1800, 0, 3.0);
   }
 }
 

@@ -8,21 +8,30 @@ import {
   Play,
   Radio,
   RotateCw,
+  Send,
+  SlidersHorizontal,
   Timer,
   Users,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { AudioSettingsModal } from './AudioSettingsModal';
 import { PlayerAvatar } from './PlayerAvatar';
 import { QuickReactionsBar } from './QuickReactionsBar';
+import { WaitingRoomLoadoutPanel } from './WaitingRoomLoadoutPanel';
 import { soundFx } from '../lib/audio';
 import {
   ROUND_COUNT_OPTIONS,
   TIMER_PRESETS,
   TIMER_PRESET_OPTIONS,
+  getVictoryEmoteDef,
   translateCategoryName,
 } from '../shared/constants';
 import { getUiDict } from '../shared/i18n';
 import type {
   AppLanguage,
+  AvatarGlowId,
+  FriendPresenceEntry,
   GameMode,
   PublicRoomSnapshot,
   ReactionId,
@@ -30,6 +39,8 @@ import type {
   RoundCount,
   TimerPreset,
   TriviaCategoryMeta,
+  UserPublicProfile,
+  VictoryEmoteId,
 } from '../shared/types';
 
 export interface RoomSettingsPatch {
@@ -40,12 +51,32 @@ export interface RoomSettingsPatch {
   timerPreset?: TimerPreset;
 }
 
+const PLAYER_CARD_DELAYS = [
+  '[animation-delay:30ms]',
+  '[animation-delay:80ms]',
+  '[animation-delay:130ms]',
+  '[animation-delay:180ms]',
+  '[animation-delay:230ms]',
+  '[animation-delay:280ms]',
+  '[animation-delay:330ms]',
+  '[animation-delay:380ms]',
+] as const;
+
 interface WaitingRoomProps {
   room: PublicRoomSnapshot;
   currentPlayerId: string;
   categories: TriviaCategoryMeta[];
   language?: AppLanguage;
+  muted?: boolean;
+  onToggleMute?: () => void;
   reactions?: RoomReactionEvent[];
+  avatarGlow?: AvatarGlowId;
+  victoryEmote?: VictoryEmoteId;
+  friendProfiles?: UserPublicProfile[];
+  presenceMap?: Record<string, FriendPresenceEntry>;
+  invitedMap?: Record<string, number>;
+  onInviteFriend?: (friendUid: string) => void;
+  onCustomizeAvatar?: (patch: { avatarGlow?: AvatarGlowId; victoryEmote?: VictoryEmoteId }) => void;
   onReact?: (reactionId: ReactionId) => void;
   onStart: () => void;
   onToggleReady: () => void;
@@ -58,7 +89,16 @@ export function WaitingRoom({
   currentPlayerId,
   categories,
   language = 'en',
+  muted,
+  onToggleMute,
   reactions = [],
+  avatarGlow = 'none',
+  victoryEmote = 'crown',
+  friendProfiles = [],
+  presenceMap = {},
+  invitedMap = {},
+  onInviteFriend,
+  onCustomizeAvatar,
   onReact,
   onStart,
   onToggleReady,
@@ -66,6 +106,16 @@ export function WaitingRoom({
   onLeave,
 }: WaitingRoomProps) {
   const [copied, setCopied] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [localMuted, setLocalMuted] = useState(() => soundFx.isMuted());
+  const isMuted = muted ?? localMuted;
+  const handleToggleMute = () => {
+    if (onToggleMute) {
+      onToggleMute();
+    } else {
+      setLocalMuted(soundFx.toggleMute());
+    }
+  };
   const dict = getUiDict(language);
   const me = room.players.find((p) => p.playerId === currentPlayerId);
   const isHost = room.hostId === currentPlayerId;
@@ -120,14 +170,39 @@ export function WaitingRoom({
                 : dict.lobby.classicRace}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onLeave}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#9AA7C7] hover:text-white bg-[#0B1124] border border-[#1F2B4D] hover:border-rose-500/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <LogOut size={15} />
-            {dict.waiting.leaveRoom}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playLobbyClick('subtle');
+                setAudioOpen(true);
+              }}
+              title={dict.audio.openSettings}
+              aria-label={dict.audio.openSettings}
+              aria-haspopup="dialog"
+              aria-expanded={audioOpen}
+              className="h-9 w-9 rounded-xl bg-[#0B1124] border border-[#1F2B4D] hover:border-[#22D3EE] text-[#9AA7C7] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              title={isMuted ? dict.nav.unmute : dict.nav.mute}
+              aria-label={isMuted ? dict.nav.unmute : dict.nav.mute}
+              className="h-9 w-9 rounded-xl bg-[#0B1124] border border-[#1F2B4D] hover:border-[#3B82F6] text-[#9AA7C7] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            <button
+              type="button"
+              onClick={onLeave}
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs sm:text-sm font-medium text-[#9AA7C7] hover:text-white bg-[#0B1124] border border-[#1F2B4D] hover:border-rose-500/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut size={15} />
+              <span className="hidden sm:inline">{dict.waiting.leaveRoom}</span>
+            </button>
+          </div>
         </div>
 
         {/* Invite code banner */}
@@ -179,91 +254,235 @@ export function WaitingRoom({
 
         {/* Main 2-col layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 flex-1">
-          {/* Player Roster */}
-          <section className="lg:col-span-2 qvizora-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display font-bold text-lg text-white flex items-center gap-2">
-                  <Users size={18} className="text-[#3B82F6]" />
-                  {dict.waiting.playersCount} ({room.players.length}/{room.maxPlayers})
-                </h2>
-                <span className="text-xs text-[#647499]">
-                  {room.category === 'All Categories'
-                    ? dict.lobby.allCategoriesMix
-                    : translateCategoryName(room.category, language)}
-                </span>
-              </div>
+          <div className="lg:col-span-2 flex flex-col gap-5">
+            {/* Player Roster */}
+            <section className="qvizora-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-display font-bold text-lg text-white flex items-center gap-2">
+                    <Users size={18} className="text-[#3B82F6]" />
+                    {dict.waiting.playersCount} ({room.players.length}/{room.maxPlayers})
+                  </h2>
+                  <span className="text-xs text-[#647499]">
+                    {room.category === 'All Categories'
+                      ? dict.lobby.allCategoriesMix
+                      : translateCategoryName(room.category, language)}
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {room.players.map((p) => (
-                  <div
-                    key={p.playerId}
-                    className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${
-                      p.playerId === currentPlayerId
-                        ? 'bg-[#101933] border-[#3B82F6]/60'
-                        : 'bg-[#080E20] border-[#1F2B4D]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <PlayerAvatar
-                        username={p.username}
-                        avatarId={p.avatarId}
-                        color={p.avatarColor}
-                        frameId={p.equippedFrame}
-                        size="md"
-                        isHost={p.isHost}
-                        disconnected={!p.connected}
-                      />
-                      <div className="min-w-0">
-                        <div className="font-semibold text-white truncate">
-                          {p.username}{' '}
-                          {p.playerId === currentPlayerId && (
-                            <span className="text-xs font-normal text-[#60A5FA]">
-                              ({dict.common.you})
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {room.players.map((p, idx) => {
+                    const emoteDef = getVictoryEmoteDef(p.victoryEmote);
+                    const isMe = p.playerId === currentPlayerId;
+                    const delayClass =
+                      PLAYER_CARD_DELAYS[Math.min(idx, PLAYER_CARD_DELAYS.length - 1)];
+                    return (
+                      <div key={p.playerId} className={`animate-qv-player-in ${delayClass}`}>
+                        <div
+                          className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-[border-color,background-color,box-shadow] duration-200 ${
+                            isMe ? 'bg-[#101933]' : 'bg-[#080E20]'
+                          } ${
+                            p.isReady
+                              ? 'qv-ready-card border-emerald-400/55'
+                              : isMe
+                                ? 'border-[#3B82F6]/60'
+                                : 'border-[#1F2B4D]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <PlayerAvatar
+                              username={p.username}
+                              avatarId={p.avatarId}
+                              color={p.avatarColor}
+                              frameId={p.equippedFrame}
+                              glowId={p.avatarGlow}
+                              size="md"
+                              isHost={p.isHost}
+                              disconnected={!p.connected}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-white truncate">
+                                {p.username}{' '}
+                                {isMe && (
+                                  <span className="text-xs font-normal text-[#60A5FA]">
+                                    ({dict.common.you})
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-[#647499] flex items-center gap-1.5 flex-wrap">
+                                <span>
+                                  {p.isHost
+                                    ? dict.common.host
+                                    : language === 'ro'
+                                      ? 'Adversar'
+                                      : 'Challenger'}{' '}
+                                  · {p.connected ? 'Online' : dict.common.offline}
+                                </span>
+                                <span
+                                  aria-label={
+                                    language === 'ro'
+                                      ? `Emot victorie: ${emoteDef.labelRo}`
+                                      : `Victory emote: ${emoteDef.labelEn}`
+                                  }
+                                  title={language === 'ro' ? emoteDef.labelRo : emoteDef.labelEn}
+                                  className="inline-flex items-center gap-1 text-[#9AA7C7]"
+                                >
+                                  <span aria-hidden="true">·</span>
+                                  <span aria-hidden="true">{emoteDef.emoji}</span>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-2 text-xs font-semibold shrink-0 ${
+                              p.isReady ? 'text-emerald-300' : 'text-[#647499]'
+                            }`}
+                          >
+                            <span className="qv-ready-indicator-dot" aria-hidden="true">
+                              {p.isReady && <span className="qv-ready-indicator-halo" />}
+                              <span
+                                className={`relative h-2 w-2 rounded-full ${
+                                  p.isReady
+                                    ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                                    : 'bg-[#475569]'
+                                }`}
+                              />
                             </span>
-                          )}
-                        </div>
-                        <div className="text-xs text-[#647499]">
-                          {p.isHost ? dict.common.host : language === 'ro' ? 'Adversar' : 'Challenger'} ·{' '}
-                          {p.connected ? 'Online' : dict.common.offline}
+                            <span>{p.isReady ? dict.common.ready : dict.common.waiting}</span>
+                          </span>
                         </div>
                       </div>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold shrink-0 ${
-                        p.isReady ? 'text-emerald-400' : 'text-[#647499]'
-                      }`}
-                    >
-                      {p.isReady ? dict.common.ready : dict.common.waiting}
-                    </span>
-                  </div>
-                ))}
+                    );
+                  })}
 
-                {Array.from({ length: Math.min(emptySlots, 4) }).map((_, i) => (
-                  <div
-                    key={`empty-${i}`}
-                    className="flex items-center gap-3 p-3.5 rounded-xl border border-dashed border-[#1F2B4D] bg-[#050814]/40"
-                  >
-                    <div className="h-11 w-11 rounded-xl border border-dashed border-[#1F2B4D] flex items-center justify-center text-[#647499] text-xs font-mono-nums">
-                      #{room.players.length + i + 1}
-                    </div>
-                    <span className="text-sm text-[#647499]">{dict.common.waiting}...</span>
-                  </div>
-                ))}
+                  {Array.from({ length: Math.min(emptySlots, 4) }).map((_, i) => {
+                    const slotIdx = Math.min(
+                      room.players.length + i,
+                      PLAYER_CARD_DELAYS.length - 1,
+                    );
+                    return (
+                      <div
+                        key={`empty-${i}`}
+                        className={`animate-qv-player-in ${PLAYER_CARD_DELAYS[slotIdx]} flex items-center gap-3 p-3.5 rounded-xl border border-dashed border-[#1F2B4D] bg-[#050814]/40`}
+                      >
+                        <div className="h-11 w-11 rounded-xl border border-dashed border-[#1F2B4D] flex items-center justify-center text-[#647499] text-xs font-mono-nums">
+                          #{room.players.length + i + 1}
+                        </div>
+                        <span className="text-sm text-[#647499]">{dict.common.waiting}...</span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            {onReact && (
-              <div className="pt-4 border-t border-[#1F2B4D]">
-                <QuickReactionsBar
-                  reactions={reactions}
-                  onReact={onReact}
-                  language={language}
-                  compact
-                />
-              </div>
+              {onInviteFriend && friendProfiles.length > 0 && (() => {
+                const roomMemberIds = new Set(room.players.map((pl) => pl.playerId));
+                const isRoomFull = room.players.length >= room.maxPlayers;
+                const onlineFriends = friendProfiles.filter((f) => {
+                  const st = presenceMap[f.uid]?.status || 'offline';
+                  return st !== 'offline' || roomMemberIds.has(f.uid);
+                });
+                const nowMs = Date.now();
+                return (
+                  <div className="pt-4 border-t border-[#1F2B4D] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#E2E8F0] flex items-center gap-1.5">
+                        <Send size={13} className="text-emerald-300" />
+                        {dict.friends.inviteFriendsBar}
+                      </span>
+                      <span className="text-[11px] font-mono-nums text-[#647499]">
+                        {onlineFriends.length} {dict.friends.onlineCount}
+                      </span>
+                    </div>
+                    {onlineFriends.length === 0 ? (
+                      <p className="text-xs text-[#647499]">{dict.friends.noOnlineFriends}</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {onlineFriends.slice(0, 8).map((friend) => {
+                          const alreadyIn = roomMemberIds.has(friend.uid);
+                          const sentAt = invitedMap[friend.uid] || 0;
+                          const recentlySent = sentAt > 0 && nowMs - sentAt < 8000;
+                          const disabled = alreadyIn || isRoomFull || recentlySent;
+                          const status = presenceMap[friend.uid]?.status || 'offline';
+                          return (
+                            <button
+                              key={friend.uid}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => onInviteFriend(friend.uid)}
+                              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                                alreadyIn
+                                  ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300 cursor-default'
+                                  : recentlySent
+                                    ? 'border-[#3B82F6]/40 bg-[#132248] text-[#93C5FD] cursor-default'
+                                    : isRoomFull
+                                      ? 'border-[#1F2B4D] bg-[#080E20] text-[#647499] cursor-not-allowed'
+                                      : 'border-[#1F2B4D] bg-[#080E20] hover:border-emerald-400/55 hover:bg-[#0A182B] text-white cursor-pointer'
+                              }`}
+                            >
+                              <span className="qv-ready-indicator-dot" aria-hidden="true">
+                                {status === 'online' && !alreadyIn && (
+                                  <span className="qv-ready-indicator-halo" />
+                                )}
+                                <span
+                                  className={`relative h-1.5 w-1.5 rounded-full ${
+                                    alreadyIn || status === 'online'
+                                      ? 'bg-emerald-400'
+                                      : status === 'in_room'
+                                        ? 'bg-[#22D3EE]'
+                                        : 'bg-amber-400'
+                                  }`}
+                                />
+                              </span>
+                              <span className="max-w-[110px] truncate">{friend.username}</span>
+                              <span className="text-[11px] opacity-80">
+                                ·{' '}
+                                {alreadyIn
+                                  ? dict.friends.inRoom
+                                  : recentlySent
+                                    ? dict.friends.invited
+                                    : isRoomFull
+                                      ? dict.friends.roomFull
+                                      : dict.friends.invite}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {onReact && (
+                <div className="pt-4 border-t border-[#1F2B4D]">
+                  <QuickReactionsBar
+                    reactions={reactions}
+                    onReact={onReact}
+                    language={language}
+                    compact
+                  />
+                </div>
+              )}
+            </section>
+
+            {/* Pre-Match Avatar Glow & Victory Emote Customizer */}
+            {me && onCustomizeAvatar && (
+              <WaitingRoomLoadoutPanel
+                username={me.username}
+                avatarId={me.avatarId}
+                avatarColor={me.avatarColor}
+                equippedFrame={me.equippedFrame}
+                avatarGlow={me.avatarGlow ?? avatarGlow}
+                victoryEmote={me.victoryEmote ?? victoryEmote}
+                language={language}
+                onChangeGlow={(nextGlow) => onCustomizeAvatar({ avatarGlow: nextGlow })}
+                onChangeVictoryEmote={(nextEmote) =>
+                  onCustomizeAvatar({ victoryEmote: nextEmote })
+                }
+              />
             )}
-          </section>
+          </div>
 
           {/* Match Configuration */}
           <section className="qvizora-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
@@ -476,6 +695,14 @@ export function WaitingRoom({
           </section>
         </div>
       </div>
+
+      <AudioSettingsModal
+        open={audioOpen}
+        muted={isMuted}
+        language={language}
+        onToggleMute={handleToggleMute}
+        onClose={() => setAudioOpen(false)}
+      />
     </div>
   );
 }

@@ -19,17 +19,22 @@ import {
   ensureUserProfile,
   fetchApprovedQuestions,
   fetchCategoriesPublic,
+  fetchFriendProfiles,
   recordMatchResult,
   recordTournamentResult,
+  toggleFriendUid,
   updateUserPreferences,
   verifyAdminAccess,
 } from './lib/firestoreService';
 import { QvizoraWsClient, type WsConnectionState } from './lib/wsClient';
 import { soundFx } from './lib/audio';
+import { HeaderVolumeControl } from './components/HeaderVolumeControl';
 import {
   AVATAR_OPTIONS,
   DEFAULT_CATEGORIES,
   getClaimableRewardCount,
+  isValidAvatarGlowId,
+  isValidVictoryEmoteId,
   type LifelineId,
 } from './shared/constants';
 import { DEFAULT_MMR, PREMIUM_THEMES, getLeagueForMmr } from './shared/competitive';
@@ -49,9 +54,13 @@ import { ShopView } from './components/ShopView';
 import { CustomPacksView } from './components/CustomPacksView';
 import { RankedView, type RankedQueueStatusState } from './components/RankedView';
 import { PremiumView } from './components/PremiumView';
+import { DirectInviteToast } from './components/DirectInviteToast';
 import { PlayerAvatar } from './components/PlayerAvatar';
 import type {
   AppLanguage,
+  AvatarGlowId,
+  DirectRoomInvite,
+  FriendPresenceEntry,
   GameMode,
   PremiumThemeId,
   PublicRoomSnapshot,
@@ -65,6 +74,7 @@ import type {
   TriviaPack,
   TriviaQuestion,
   UserPublicProfile,
+  VictoryEmoteId,
 } from './shared/types';
 
 type HubTab =
@@ -113,6 +123,10 @@ function QvizoraApp() {
   const [rematchPending, setRematchPending] = useState(false);
   const [quickMatching, setQuickMatching] = useState(false);
   const [reactions, setReactions] = useState<RoomReactionEvent[]>([]);
+  const [friendProfiles, setFriendProfiles] = useState<UserPublicProfile[]>([]);
+  const [presenceMap, setPresenceMap] = useState<Record<string, FriendPresenceEntry>>({});
+  const [directInvite, setDirectInvite] = useState<DirectRoomInvite | null>(null);
+  const [invitedMap, setInvitedMap] = useState<Record<string, number>>({});
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [tournamentRewards, setTournamentRewards] = useState<{
     xp: number;
@@ -130,6 +144,22 @@ function QvizoraApp() {
     }
   });
   const [activeTheme, setActiveTheme] = useState<PremiumThemeId>('default');
+  const [avatarGlow, setAvatarGlow] = useState<AvatarGlowId>(() => {
+    try {
+      const saved = localStorage.getItem('qvizora_avatar_glow');
+      return isValidAvatarGlowId(saved) ? saved : 'none';
+    } catch {
+      return 'none';
+    }
+  });
+  const [victoryEmote, setVictoryEmote] = useState<VictoryEmoteId>(() => {
+    try {
+      const saved = localStorage.getItem('qvizora_victory_emote');
+      return isValidVictoryEmoteId(saved) ? saved : 'crown';
+    } catch {
+      return 'crown';
+    }
+  });
   const [queueStatus, setQueueStatus] = useState<RankedQueueStatusState>({
     inQueue: false,
     waitMs: 0,
@@ -148,18 +178,23 @@ function QvizoraApp() {
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const recordedMatchKeyRef = useRef<string>('');
   const recordedTournamentKeyRef = useRef<string>('');
+  const directInviteTimerRef = useRef<number | null>(null);
+  const languageRef = useRef<AppLanguage>(language);
   const identityRef = useRef({
     playerId: guestIdRef.current,
     username: `Player-${guestIdRef.current.slice(-4).toUpperCase()}`,
     avatarId: AVATAR_OPTIONS[0].id as string,
     avatarColor: AVATAR_OPTIONS[0].color as string,
     equippedFrame: 'none' as string,
+    avatarGlow: 'none' as AvatarGlowId,
+    victoryEmote: 'crown' as VictoryEmoteId,
   });
 
   activeRoomRef.current = room;
   activeTournamentRef.current = tournament;
   userRef.current = user;
   profileRef.current = profile;
+  languageRef.current = language;
 
   const activePlayerId = user?.uid || guestIdRef.current;
   const activeUsername =
@@ -169,6 +204,12 @@ function QvizoraApp() {
   const activeAvatarId = profile?.avatarId || AVATAR_OPTIONS[0].id;
   const activeAvatarColor = profile?.avatarColor || AVATAR_OPTIONS[0].color;
   const activeEquippedFrame = profile?.equippedFrame || 'none';
+  const activeAvatarGlow: AvatarGlowId = isValidAvatarGlowId(profile?.avatarGlow)
+    ? profile.avatarGlow
+    : avatarGlow;
+  const activeVictoryEmote: VictoryEmoteId = isValidVictoryEmoteId(profile?.victoryEmote)
+    ? profile.victoryEmote
+    : victoryEmote;
 
   identityRef.current = {
     playerId: activePlayerId,
@@ -176,6 +217,8 @@ function QvizoraApp() {
     avatarId: activeAvatarId,
     avatarColor: activeAvatarColor,
     equippedFrame: activeEquippedFrame,
+    avatarGlow: activeAvatarGlow,
+    victoryEmote: activeVictoryEmote,
   };
 
   // Fetch initial public catalog and server summary
@@ -232,6 +275,12 @@ function QvizoraApp() {
           } else {
             setActiveTheme('default');
           }
+          if (isValidAvatarGlowId(prof.avatarGlow)) {
+            setAvatarGlow(prof.avatarGlow);
+          }
+          if (isValidVictoryEmoteId(prof.victoryEmote)) {
+            setVictoryEmote(prof.victoryEmote);
+          }
         } catch {
           setProfile(null);
           setIsAdmin(false);
@@ -240,11 +289,57 @@ function QvizoraApp() {
         setProfile(null);
         setIsAdmin(false);
         setActiveTheme('default');
+        setFriendProfiles([]);
+        setPresenceMap({});
+        setDirectInvite(null);
       }
       setAuthReady(true);
     });
     return unsub;
   }, []);
+
+  // Load friend public profiles whenever signed-in user's friends list changes
+  const friendsKey = profile?.friends?.join(',') || '';
+  useEffect(() => {
+    if (!user?.uid || !friendsKey) {
+      setFriendProfiles([]);
+      return;
+    }
+    let cancelled = false;
+    const ids = friendsKey.split(',').filter(Boolean);
+    fetchFriendProfiles(ids)
+      .then((list) => {
+        if (!cancelled) setFriendProfiles(list);
+      })
+      .catch(() => {
+        if (!cancelled) setFriendProfiles([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, friendsKey]);
+
+  // Register live presence on WebSocket when signed in & connected
+  useEffect(() => {
+    if (!user?.uid || !profile || wsState !== 'connected') return;
+    wsClientRef.current?.send({
+      type: 'presence:register',
+      playerId: user.uid,
+      username: profile.username,
+      avatarId: profile.avatarId,
+      avatarColor: profile.avatarColor,
+      equippedFrame: profile.equippedFrame || 'none',
+      friendIds: profile.friends || [],
+    });
+  }, [
+    user?.uid,
+    profile?.username,
+    profile?.avatarId,
+    profile?.avatarColor,
+    profile?.equippedFrame,
+    friendsKey,
+    wsState,
+  ]);
 
   // Apply cosmetic theme CSS variables dynamically
   useEffect(() => {
@@ -260,9 +355,13 @@ function QvizoraApp() {
     const unlockAudio = () => soundFx.unlock();
     window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
     window.addEventListener('keydown', unlockAudio, { once: true });
+    const unsubAudio = soundFx.subscribe(() => {
+      setMuted(soundFx.isMuted());
+    });
     return () => {
       window.removeEventListener('pointerdown', unlockAudio);
       window.removeEventListener('keydown', unlockAudio);
+      unsubAudio();
     };
   }, []);
 
@@ -405,9 +504,70 @@ function QvizoraApp() {
         } else if (msg.type === 'ranked:error') {
           setRankedError(msg.message);
           setTimeout(() => setRankedError(null), 5000);
+        } else if (msg.type === 'presence:snapshot') {
+          const next: Record<string, FriendPresenceEntry> = {};
+          for (const entry of msg.entries) {
+            next[entry.playerId] = entry;
+          }
+          setPresenceMap(next);
+        } else if (msg.type === 'presence:update') {
+          setPresenceMap((prev) => ({
+            ...prev,
+            [msg.entry.playerId]: msg.entry,
+          }));
+        } else if (msg.type === 'invite:received') {
+          const curRoom = activeRoomRef.current;
+          if (curRoom && curRoom.roomCode === msg.invite.roomCode) return;
+          setDirectInvite(msg.invite);
+          soundFx.playCorrect(1);
+          if (directInviteTimerRef.current) {
+            window.clearTimeout(directInviteTimerRef.current);
+          }
+          directInviteTimerRef.current = window.setTimeout(() => {
+            setDirectInvite((prev) => (prev?.inviteId === msg.invite.inviteId ? null : prev));
+          }, 30000);
+        } else if (msg.type === 'invite:ack') {
+          if (msg.delivered) {
+            const targetId = msg.toPlayerId;
+            const sentAt = Date.now();
+            setInvitedMap((prev) => ({ ...prev, [targetId]: sentAt }));
+            window.setTimeout(() => {
+              setInvitedMap((prev) => {
+                if (prev[targetId] !== sentAt) return prev;
+                const copy = { ...prev };
+                delete copy[targetId];
+                return copy;
+              });
+            }, 8100);
+          } else {
+            const fDict = getUiDict(languageRef.current).friends;
+            const errText =
+              msg.reason === 'offline'
+                ? fDict.inviteOfflineError
+                : msg.reason === 'cooldown' || msg.reason === 'rate_limited'
+                  ? fDict.inviteCooldownError
+                  : null;
+            if (errText) {
+              setErrorBanner(errText);
+              setTimeout(() => setErrorBanner(null), 3500);
+            }
+          }
         }
       },
       onReconnect: () => {
+        const curUser = userRef.current;
+        const curProfile = profileRef.current;
+        if (curUser && curProfile) {
+          client.send({
+            type: 'presence:register',
+            playerId: curUser.uid,
+            username: curProfile.username,
+            avatarId: curProfile.avatarId,
+            avatarColor: curProfile.avatarColor,
+            equippedFrame: curProfile.equippedFrame || 'none',
+            friendIds: curProfile.friends || [],
+          });
+        }
         const current = activeRoomRef.current;
         if (current) {
           client.send({
@@ -428,6 +588,9 @@ function QvizoraApp() {
     });
     wsClientRef.current = client;
     return () => {
+      if (directInviteTimerRef.current) {
+        window.clearTimeout(directInviteTimerRef.current);
+      }
       client.destroy();
       wsClientRef.current = null;
     };
@@ -583,6 +746,37 @@ function QvizoraApp() {
     setView('hub');
   };
 
+  const handleToggleFriend = async (friendUid: string) => {
+    if (!user || !profile) return;
+    const nextFriends = await toggleFriendUid(user.uid, profile.friends || [], friendUid);
+    setProfile((prev) => (prev ? { ...prev, friends: nextFriends } : prev));
+  };
+
+  const handleInviteFriend = (friendUid: string) => {
+    if (!room || !user) return;
+    soundFx.playClick();
+    wsClientRef.current?.send({
+      type: 'invite:send',
+      roomCode: room.roomCode,
+      fromPlayerId: user.uid,
+      toPlayerId: friendUid,
+    });
+  };
+
+  const handleDismissDirectInvite = () => {
+    if (directInviteTimerRef.current) {
+      window.clearTimeout(directInviteTimerRef.current);
+      directInviteTimerRef.current = null;
+    }
+    setDirectInvite(null);
+  };
+
+  const handleAcceptDirectInvite = (invite: DirectRoomInvite) => {
+    soundFx.playClick('primary');
+    handleDismissDirectInvite();
+    joinRoomByCode(invite.roomCode);
+  };
+
   // Seamless deep-link support on web for shared invite URLs (/room/CODE or ?room=CODE)
   const handledDeepLinkRef = useRef(false);
   useEffect(() => {
@@ -687,6 +881,78 @@ function QvizoraApp() {
       });
     },
     [room, activePlayerId]
+  );
+
+  const handleCustomizeAvatar = useCallback(
+    async (patch: { avatarGlow?: AvatarGlowId; victoryEmote?: VictoryEmoteId }) => {
+      if (patch.avatarGlow && isValidAvatarGlowId(patch.avatarGlow)) {
+        setAvatarGlow(patch.avatarGlow);
+        try {
+          localStorage.setItem('qvizora_avatar_glow', patch.avatarGlow);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (patch.victoryEmote && isValidVictoryEmoteId(patch.victoryEmote)) {
+        setVictoryEmote(patch.victoryEmote);
+        try {
+          localStorage.setItem('qvizora_victory_emote', patch.victoryEmote);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (room && room.status === 'waiting') {
+        wsClientRef.current?.send({
+          type: 'room:customize',
+          roomCode: room.roomCode,
+          playerId: activePlayerId,
+          ...(patch.avatarGlow ? { avatarGlow: patch.avatarGlow } : {}),
+          ...(patch.victoryEmote ? { victoryEmote: patch.victoryEmote } : {}),
+        });
+        // Optimistically update local room snapshot so feedback is immediate
+        setRoom((prev) => {
+          if (!prev || prev.roomCode !== room.roomCode) return prev;
+          return {
+            ...prev,
+            players: prev.players.map((p) =>
+              p.playerId === activePlayerId
+                ? {
+                    ...p,
+                    ...(patch.avatarGlow ? { avatarGlow: patch.avatarGlow } : {}),
+                    ...(patch.victoryEmote ? { victoryEmote: patch.victoryEmote } : {}),
+                  }
+                : p
+            ),
+          };
+        });
+      }
+      if (user && profile) {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...(patch.avatarGlow ? { avatarGlow: patch.avatarGlow } : {}),
+                ...(patch.victoryEmote ? { victoryEmote: patch.victoryEmote } : {}),
+              }
+            : prev
+        );
+        try {
+          const updated = await updateUserPreferences(user.uid, profile, patch);
+          setProfile((prev) =>
+            prev
+              ? {
+                  ...updated,
+                  avatarGlow: prev.avatarGlow,
+                  victoryEmote: prev.victoryEmote,
+                }
+              : updated
+          );
+        } catch {
+          // non-blocking preference sync
+        }
+      }
+    },
+    [room, activePlayerId, user, profile]
   );
 
   const handleSubmitAnswer = useCallback(
@@ -844,43 +1110,62 @@ function QvizoraApp() {
   if (room) {
     if (room.status === 'waiting') {
       return (
-        <WaitingRoom
-          room={room}
-          currentPlayerId={activePlayerId}
-          categories={categories}
-          language={language}
-          reactions={reactions}
-          onReact={handleSendReaction}
-          onStart={() => {
-            soundFx.playClick('primary');
-            wsClientRef.current?.send({
-              type: 'room:start',
-              roomCode: room.roomCode,
-              playerId: activePlayerId,
-            });
-          }}
-          onToggleReady={() => {
-            soundFx.playClick();
-            wsClientRef.current?.send({
-              type: 'room:toggle_ready',
-              roomCode: room.roomCode,
-              playerId: activePlayerId,
-            });
-          }}
-          onUpdateSettings={(patch: RoomSettingsPatch) => {
-            wsClientRef.current?.send({
-              type: 'room:settings',
-              roomCode: room.roomCode,
-              playerId: activePlayerId,
-              mode: patch.mode,
-              category: patch.category,
-              isPublic: patch.isPublic,
-              questionCount: patch.questionCount,
-              timerPreset: patch.timerPreset,
-            });
-          }}
-          onLeave={leaveRoom}
-        />
+        <>
+          <WaitingRoom
+            room={room}
+            currentPlayerId={activePlayerId}
+            categories={categories}
+            language={language}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            reactions={reactions}
+            avatarGlow={activeAvatarGlow}
+            victoryEmote={activeVictoryEmote}
+            friendProfiles={user ? friendProfiles : []}
+            presenceMap={presenceMap}
+            invitedMap={invitedMap}
+            onInviteFriend={user ? handleInviteFriend : undefined}
+            onCustomizeAvatar={(patch) => void handleCustomizeAvatar(patch)}
+            onReact={handleSendReaction}
+            onStart={() => {
+              soundFx.playClick('primary');
+              wsClientRef.current?.send({
+                type: 'room:start',
+                roomCode: room.roomCode,
+                playerId: activePlayerId,
+              });
+            }}
+            onToggleReady={() => {
+              soundFx.playClick();
+              wsClientRef.current?.send({
+                type: 'room:toggle_ready',
+                roomCode: room.roomCode,
+                playerId: activePlayerId,
+              });
+            }}
+            onUpdateSettings={(patch: RoomSettingsPatch) => {
+              wsClientRef.current?.send({
+                type: 'room:settings',
+                roomCode: room.roomCode,
+                playerId: activePlayerId,
+                mode: patch.mode,
+                category: patch.category,
+                isPublic: patch.isPublic,
+                questionCount: patch.questionCount,
+                timerPreset: patch.timerPreset,
+              });
+            }}
+            onLeave={leaveRoom}
+          />
+          {directInvite && directInvite.roomCode !== room.roomCode && (
+            <DirectInviteToast
+              invite={directInvite}
+              language={language}
+              onAccept={handleAcceptDirectInvite}
+              onDismiss={handleDismissDirectInvite}
+            />
+          )}
+        </>
       );
     }
 
@@ -1195,21 +1480,20 @@ function QvizoraApp() {
                         ))}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleToggleMute}
-                      className="sm:hidden w-full flex items-center gap-2 px-2 py-2 rounded-lg text-xs text-[#9AA7C7] hover:text-white hover:bg-[#101933] cursor-pointer"
-                    >
-                      {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                      {muted ? navDict.unmute : navDict.mute}
-                    </button>
+                    <HeaderVolumeControl
+                      variant="menu"
+                      muted={muted}
+                      language={language}
+                      onToggleMute={handleToggleMute}
+                      className="md:hidden pt-1"
+                    />
                   </div>
                 </div>
               )}
             </div>
           </nav>
 
-          {/* Zone 3: Language switcher, mute & profile */}
+          {/* Zone 3: Language switcher, quick volume slider & profile */}
           <div className="flex items-center gap-2 shrink-0">
             <div className="hidden lg:flex items-center rounded-lg bg-[#0B1124] border border-[#1F2B4D] p-0.5">
               {(['en', 'ro'] as AppLanguage[]).map((lng) => (
@@ -1225,11 +1509,18 @@ function QvizoraApp() {
                 </button>
               ))}
             </div>
+            <HeaderVolumeControl
+              variant="inline"
+              muted={muted}
+              language={language}
+              onToggleMute={handleToggleMute}
+              className="hidden md:flex"
+            />
             <button
               type="button"
               onClick={handleToggleMute}
               aria-label={muted ? navDict.unmute : navDict.mute}
-              className="hidden sm:flex h-9 w-9 rounded-xl bg-[#0B1124] border border-[#1F2B4D] hover:border-[#3B82F6] text-[#9AA7C7] hover:text-white items-center justify-center transition-colors cursor-pointer"
+              className="hidden sm:flex md:hidden h-9 w-9 rounded-xl bg-[#0B1124] border border-[#1F2B4D] hover:border-[#3B82F6] text-[#9AA7C7] hover:text-white items-center justify-center transition-colors cursor-pointer"
             >
               {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
             </button>
@@ -1248,6 +1539,7 @@ function QvizoraApp() {
                   avatarId={profile.avatarId}
                   color={profile.avatarColor}
                   frameId={profile.equippedFrame}
+                  glowId={activeAvatarGlow}
                   size="xs"
                 />
                 <span className="hidden sm:inline text-xs font-semibold text-white max-w-[100px] truncate">
@@ -1299,6 +1591,9 @@ function QvizoraApp() {
               }, 80);
             }}
             onSignIn={() => void handleSignIn()}
+            friendProfiles={friendProfiles}
+            presenceMap={presenceMap}
+            onToggleFriend={handleToggleFriend}
             totalQuestionsCount={serverStats.totalQuestions + customQuestions.length}
             activeRoomsCount={serverStats.activeRooms}
             errorBanner={errorBanner}
@@ -1412,6 +1707,14 @@ function QvizoraApp() {
           />
         )}
       </main>
+      {directInvite && (
+        <DirectInviteToast
+          invite={directInvite}
+          language={language}
+          onAccept={handleAcceptDirectInvite}
+          onDismiss={handleDismissDirectInvite}
+        />
+      )}
     </div>
   );
 }

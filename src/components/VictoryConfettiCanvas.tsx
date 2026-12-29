@@ -45,35 +45,114 @@ interface FlashGlow {
   radius: number;
   age: number;
   life: number;
-  color: string;
+  coreRgb: string;
+  outerRgb: string;
 }
+
+export type PodiumRank = 1 | 2 | 3;
 
 export interface VictoryConfettiCanvasProps {
   /** Whether the explosion sequence should play. */
   active: boolean;
+  /** Podium placement tier controlling palette and burst intensity (default: 1). */
+  podiumRank?: PodiumRank;
   /** Increment to replay the explosion animation. */
   burstKey?: number;
-  /** Optional anchor element (e.g., #1 podium trophy) for the main radial burst origin. */
+  /** Optional anchor element (e.g., player's podium slot) for the main radial burst origin. */
   originRef?: RefObject<HTMLElement | null>;
 }
 
-const CHAMPION_COLORS: Array<[string, string]> = [
-  ['#F5B731', '#FDE68A'], // Champion gold
-  ['#FDE68A', '#FFFBEB'], // Warm gold shimmer
-  ['#FBBF24', '#D97706'], // Deep metallic gold
-  ['#22D3EE', '#A5F3FC'], // Arena cyan
-  ['#3B82F6', '#93C5FD'], // Electric blue
-  ['#A855F7', '#E9D5FF'], // Violet
-  ['#D946EF', '#F5D0FE'], // Magenta
-  ['#34D399', '#A7F3D0'], // Emerald accent
-];
+interface TierPalette {
+  colors: Array<[string, string]>;
+  starColors: Array<[string, string]>;
+  primaryFlashCore: string;
+  primaryFlashOuter: string;
+  leftCannonFlash: string;
+  rightCannonFlash: string;
+  shockwavePrimary: string;
+  shockwaveSecondary: string;
+  topShockwave: string;
+  accentBias: number;
+}
 
-const STAR_COLORS: Array<[string, string]> = [
-  ['#FFFBEB', '#FDE68A'],
-  ['#FDE68A', '#F5B731'],
-  ['#A5F3FC', '#22D3EE'],
-  ['#FFFFFF', '#F5B731'],
-];
+const PODIUM_PALETTES: Record<PodiumRank, TierPalette> = {
+  1: {
+    colors: [
+      ['#F5B731', '#FDE68A'], // Champion gold
+      ['#FDE68A', '#FFFBEB'], // Warm gold shimmer
+      ['#FBBF24', '#D97706'], // Deep metallic gold
+      ['#22D3EE', '#A5F3FC'], // Arena cyan
+      ['#3B82F6', '#93C5FD'], // Electric blue
+      ['#A855F7', '#E9D5FF'], // Violet
+      ['#D946EF', '#F5D0FE'], // Magenta
+      ['#34D399', '#A7F3D0'], // Emerald accent
+    ],
+    starColors: [
+      ['#FFFBEB', '#FDE68A'],
+      ['#FDE68A', '#F5B731'],
+      ['#A5F3FC', '#22D3EE'],
+      ['#FFFFFF', '#F5B731'],
+    ],
+    primaryFlashCore: '255, 248, 220',
+    primaryFlashOuter: '245, 183, 49',
+    leftCannonFlash: '245, 183, 49',
+    rightCannonFlash: '34, 211, 238',
+    shockwavePrimary: '#FDE68A',
+    shockwaveSecondary: '#22D3EE',
+    topShockwave: '#F5B731',
+    accentBias: 0.48,
+  },
+  2: {
+    colors: [
+      ['#E2E8F0', '#FFFFFF'], // Platinum silver
+      ['#CBD5E1', '#F8FAFC'], // Bright silver foil
+      ['#94A3B8', '#E2E8F0'], // Brushed steel
+      ['#38BDF8', '#E0F2FE'], // Ice sky
+      ['#22D3EE', '#CFFAFE'], // Arena cyan
+      ['#60A5FA', '#DBEAFE'], // Electric blue highlight
+      ['#818CF8', '#E0E7FF'], // Soft indigo glint
+    ],
+    starColors: [
+      ['#FFFFFF', '#E2E8F0'],
+      ['#E0F2FE', '#38BDF8'],
+      ['#CFFAFE', '#22D3EE'],
+      ['#F8FAFC', '#94A3B8'],
+    ],
+    primaryFlashCore: '248, 250, 252',
+    primaryFlashOuter: '148, 163, 184',
+    leftCannonFlash: '203, 213, 225',
+    rightCannonFlash: '56, 189, 248',
+    shockwavePrimary: '#E2E8F0',
+    shockwaveSecondary: '#38BDF8',
+    topShockwave: '#CBD5E1',
+    accentBias: 0.56,
+  },
+  3: {
+    colors: [
+      ['#CD7F32', '#F5C69A'], // Classic bronze
+      ['#D97706', '#FDE68A'], // Burnished amber-bronze
+      ['#B45309', '#F59E0B'], // Deep copper
+      ['#FB923C', '#FFEDD5'], // Warm copper shimmer
+      ['#F59E0B', '#FEF3C7'], // Honey gold accent
+      ['#E879F9', '#FAE8FF'], // Subtle rose sparkle
+      ['#FDE68A', '#FFFBEB'], // Champagne highlight
+    ],
+    starColors: [
+      ['#FFF7ED', '#FDBA74'],
+      ['#FDE68A', '#D97706'],
+      ['#F5C69A', '#CD7F32'],
+      ['#FFFFFF', '#FB923C'],
+    ],
+    primaryFlashCore: '255, 241, 224',
+    primaryFlashOuter: '205, 127, 50',
+    leftCannonFlash: '217, 119, 6',
+    rightCannonFlash: '251, 146, 60',
+    shockwavePrimary: '#F5C69A',
+    shockwaveSecondary: '#FB923C',
+    topShockwave: '#CD7F32',
+    accentBias: 0.58,
+  },
+};
 
 function rand(min: number, max: number): number {
   return min + Math.random() * (max - min);
@@ -99,6 +178,7 @@ function drawFourPointStar(ctx: CanvasRenderingContext2D, outerR: number, innerR
 
 export function VictoryConfettiCanvas({
   active,
+  podiumRank = 1,
   burstKey = 0,
   originRef,
 }: VictoryConfettiCanvasProps) {
@@ -108,6 +188,7 @@ export function VictoryConfettiCanvas({
     if (!active || typeof window === 'undefined') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+    const paletteSet = PODIUM_PALETTES[podiumRank];
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -184,13 +265,13 @@ export function VictoryConfettiCanvas({
         const angle = angleCenter + rand(-halfSpread, halfSpread);
         const speed = rand(opts.speedMin, opts.speedMax) * (isCompact ? 0.86 : 1);
         const shape = pick(shapes);
-        const useGold = Math.random() < (opts.goldBias ?? 0.42);
+        const usePrimaryMetal = Math.random() < (opts.goldBias ?? paletteSet.accentBias);
         const palette =
           shape === 'star' || shape === 'spark'
-            ? pick(STAR_COLORS)
-            : useGold
-            ? CHAMPION_COLORS[Math.floor(Math.random() * 3)]
-            : pick(CHAMPION_COLORS);
+            ? pick(paletteSet.starColors)
+            : usePrimaryMetal
+            ? paletteSet.colors[Math.floor(Math.random() * 3)]
+            : pick(paletteSet.colors);
 
         const life = rand(opts.lifeMin ?? 2.3, opts.lifeMax ?? 3.8);
         particles.push({
@@ -233,8 +314,15 @@ export function VictoryConfettiCanvas({
       shockwaves.push({ x, y, radius: 12, maxRadius, age: 0, life, color, lineWidth });
     };
 
-    const spawnFlash = (x: number, y: number, radius: number, color: string, life = 0.42) => {
-      flashes.push({ x, y, radius, age: 0, life, color });
+    const spawnFlash = (
+      x: number,
+      y: number,
+      radius: number,
+      outerRgb = paletteSet.primaryFlashOuter,
+      coreRgb = paletteSet.primaryFlashCore,
+      life = 0.42
+    ) => {
+      flashes.push({ x, y, radius, age: 0, life, coreRgb, outerRgb });
     };
 
     const renderFrame = (now: number) => {
@@ -259,9 +347,9 @@ export function VictoryConfettiCanvas({
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
-        grad.addColorStop(0, `rgba(255, 248, 220, ${alpha})`);
-        grad.addColorStop(0.35, `rgba(245, 183, 49, ${alpha * 0.65})`);
-        grad.addColorStop(1, 'rgba(245, 183, 49, 0)');
+        grad.addColorStop(0, `rgba(${f.coreRgb}, ${alpha})`);
+        grad.addColorStop(0.35, `rgba(${f.outerRgb}, ${alpha * 0.65})`);
+        grad.addColorStop(1, `rgba(${f.outerRgb}, 0)`);
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
@@ -429,84 +517,118 @@ export function VictoryConfettiCanvas({
       timers.push(id);
     };
 
-    // Stage 1: Immediate radial champion explosion centered on the #1 podium trophy
+    // Stage 1: Immediate radial burst centered on the player's podium slot
     const origin = getAnchorOrigin();
-    spawnFlash(origin.x, origin.y, isCompact ? 150 : 230, '#F5B731', 0.45);
-    spawnShockwave(origin.x, origin.y, isCompact ? 165 : 250, '#FDE68A', 0.56, 4);
-    spawnShockwave(origin.x, origin.y, isCompact ? 120 : 185, '#22D3EE', 0.48, 2.2);
+    const coreCount = podiumRank === 1 ? 92 : podiumRank === 2 ? 72 : 56;
+    const sparkCount = podiumRank === 1 ? 38 : podiumRank === 2 ? 28 : 22;
+    const flashRadius =
+      podiumRank === 1
+        ? isCompact
+          ? 150
+          : 230
+        : podiumRank === 2
+        ? isCompact
+          ? 125
+          : 190
+        : isCompact
+        ? 105
+        : 160;
+
+    spawnFlash(origin.x, origin.y, flashRadius, paletteSet.primaryFlashOuter, paletteSet.primaryFlashCore, 0.45);
+    spawnShockwave(
+      origin.x,
+      origin.y,
+      podiumRank === 1 ? (isCompact ? 165 : 250) : podiumRank === 2 ? (isCompact ? 140 : 210) : isCompact ? 120 : 175,
+      paletteSet.shockwavePrimary,
+      0.54,
+      podiumRank === 1 ? 4 : 3
+    );
+    if (podiumRank <= 2) {
+      spawnShockwave(
+        origin.x,
+        origin.y,
+        podiumRank === 1 ? (isCompact ? 120 : 185) : isCompact ? 100 : 155,
+        paletteSet.shockwaveSecondary,
+        0.46,
+        2.2
+      );
+    }
 
     // Core high-velocity radial foil & streamer burst
-    spawnBurst(origin.x, origin.y, 92, {
+    spawnBurst(origin.x, origin.y, coreCount, {
       spread: Math.PI * 2,
-      speedMin: 210,
-      speedMax: 640,
-      goldBias: 0.48,
+      speedMin: podiumRank === 1 ? 210 : 180,
+      speedMax: podiumRank === 1 ? 640 : podiumRank === 2 ? 560 : 480,
+      goldBias: paletteSet.accentBias,
       shapes: ['ribbon', 'rect', 'diamond', 'streamer'],
     });
     // Crisp glowing spark embers radiating outward
-    spawnBurst(origin.x, origin.y, 38, {
+    spawnBurst(origin.x, origin.y, sparkCount, {
       spread: Math.PI * 2,
-      speedMin: 280,
-      speedMax: 720,
+      speedMin: 240,
+      speedMax: podiumRank === 1 ? 720 : 600,
       gravity: 190,
       drag: 0.94,
-      lifeMin: 0.75,
-      lifeMax: 1.45,
+      lifeMin: 0.72,
+      lifeMax: 1.4,
       shapes: ['spark', 'star'],
       goldBias: 0.75,
     });
     ensureLoop();
 
     // Stage 2: Twin upward stadium cannons from bottom-left and bottom-right
-    schedule(220, () => {
-      const leftX = width * 0.08;
-      const rightX = width * 0.92;
+    const cannonCount = podiumRank === 1 ? 52 : podiumRank === 2 ? 38 : 26;
+    schedule(podiumRank === 1 ? 220 : 260, () => {
+      const leftX = width * (podiumRank === 3 ? 0.14 : 0.08);
+      const rightX = width * (podiumRank === 3 ? 0.86 : 0.92);
       const cannonY = height * 0.76;
 
-      spawnFlash(leftX, cannonY, 100, '#F5B731', 0.28);
-      spawnFlash(rightX, cannonY, 100, '#22D3EE', 0.28);
+      spawnFlash(leftX, cannonY, podiumRank === 1 ? 100 : 78, paletteSet.leftCannonFlash, paletteSet.primaryFlashCore, 0.28);
+      spawnFlash(rightX, cannonY, podiumRank === 1 ? 100 : 78, paletteSet.rightCannonFlash, paletteSet.primaryFlashCore, 0.28);
 
-      spawnBurst(leftX, cannonY, 52, {
+      spawnBurst(leftX, cannonY, cannonCount, {
         angleCenter: -Math.PI * 0.34,
         spread: Math.PI * 0.34,
-        speedMin: 460,
-        speedMax: 840,
+        speedMin: podiumRank === 1 ? 460 : 400,
+        speedMax: podiumRank === 1 ? 840 : 720,
         shapes: ['ribbon', 'rect', 'streamer', 'star'],
-        goldBias: 0.4,
+        goldBias: paletteSet.accentBias,
       });
-      spawnBurst(rightX, cannonY, 52, {
+      spawnBurst(rightX, cannonY, cannonCount, {
         angleCenter: -Math.PI * 0.66,
         spread: Math.PI * 0.34,
-        speedMin: 460,
-        speedMax: 840,
+        speedMin: podiumRank === 1 ? 460 : 400,
+        speedMax: podiumRank === 1 ? 840 : 720,
         shapes: ['ribbon', 'rect', 'streamer', 'star'],
-        goldBias: 0.4,
+        goldBias: paletteSet.accentBias,
       });
     });
 
-    // Stage 3: High-altitude celebratory gold & prism cascade burst
-    schedule(520, () => {
-      const topOrigin = getAnchorOrigin();
-      const skyY = Math.max(height * 0.14, topOrigin.y - 70);
-      spawnShockwave(topOrigin.x, skyY, isCompact ? 130 : 210, '#F5B731', 0.52, 2.5);
-      spawnBurst(topOrigin.x, skyY, 64, {
-        angleCenter: -Math.PI / 2,
-        spread: Math.PI * 1.45,
-        speedMin: 160,
-        speedMax: 470,
-        gravity: 250,
-        drag: 0.962,
-        lifeMin: 2.6,
-        lifeMax: 4.1,
-        shapes: ['ribbon', 'diamond', 'star', 'spark'],
-        goldBias: 0.62,
+    // Stage 3: High-altitude celebratory cascade (Gold #1 full prism shower)
+    if (podiumRank === 1) {
+      schedule(520, () => {
+        const topOrigin = getAnchorOrigin();
+        const skyY = Math.max(height * 0.14, topOrigin.y - 70);
+        spawnShockwave(topOrigin.x, skyY, isCompact ? 130 : 210, paletteSet.topShockwave, 0.52, 2.5);
+        spawnBurst(topOrigin.x, skyY, 64, {
+          angleCenter: -Math.PI / 2,
+          spread: Math.PI * 1.45,
+          speedMin: 160,
+          speedMax: 470,
+          gravity: 250,
+          drag: 0.962,
+          lifeMin: 2.6,
+          lifeMax: 4.1,
+          shapes: ['ribbon', 'diamond', 'star', 'spark'],
+          goldBias: 0.62,
+        });
       });
-    });
+    }
 
-    // Stage 4: Gentle crowning golden shimmer right above #1
-    schedule(920, () => {
+    // Final stage: Gentle crowning shimmer right above the player's podium spot
+    schedule(podiumRank === 1 ? 920 : 620, () => {
       const crownOrigin = getAnchorOrigin();
-      spawnBurst(crownOrigin.x, Math.max(48, crownOrigin.y - 36), 34, {
+      spawnBurst(crownOrigin.x, Math.max(48, crownOrigin.y - 36), podiumRank === 1 ? 34 : podiumRank === 2 ? 26 : 20, {
         angleCenter: Math.PI / 2,
         spread: Math.PI * 1.25,
         speedMin: 55,
@@ -528,7 +650,7 @@ export function VictoryConfettiCanvas({
       window.removeEventListener('resize', resize);
       ctx.clearRect(0, 0, width, height);
     };
-  }, [active, burstKey, originRef]);
+  }, [active, podiumRank, burstKey, originRef]);
 
   if (!active) return null;
 

@@ -32,6 +32,7 @@ import {
   getDailyCheckInStatus,
   getDailyQuestProgress,
   getDailySpinStatus,
+  getDailyStreakMultiplier,
   getEffectiveDailyQuestState,
   getMasteryFrameForCategory,
   normalizeQuestionText,
@@ -47,6 +48,7 @@ import {
 } from '../shared/competitive';
 import type {
   AppLanguage,
+  AvatarGlowId,
   DifficultyLevel,
   LeagueId,
   MatchHistoryRecord,
@@ -58,6 +60,7 @@ import type {
   StatBucket,
   TriviaCategoryMeta,
   TriviaPack,
+  VictoryEmoteId,
   TriviaQuestion,
   UserPublicProfile,
 } from '../shared/types';
@@ -103,6 +106,8 @@ function hydrateUserPublicProfile(existingPub: UserPublicProfile): UserPublicPro
     totalSpins: existingPub.totalSpins ?? 0,
     ownedFrames: existingPub.ownedFrames ?? [],
     equippedFrame: existingPub.equippedFrame ?? 'none',
+    avatarGlow: existingPub.avatarGlow ?? 'none',
+    victoryEmote: existingPub.victoryEmote ?? 'crown',
     lifelines: existingPub.lifelines ?? { fiftyFifty: 0, extraTime: 0 },
     tournamentWins: existingPub.tournamentWins ?? 0,
     tournamentsPlayed: existingPub.tournamentsPlayed ?? 0,
@@ -202,6 +207,8 @@ async function ensureUserProfileInternal(user: User): Promise<UserPublicProfile>
     totalSpins: 0,
     ownedFrames: [],
     equippedFrame: 'none',
+    avatarGlow: 'none',
+    victoryEmote: 'crown',
     lifelines: { fiftyFifty: 1, extraTime: 1 },
     tournamentWins: 0,
     tournamentsPlayed: 0,
@@ -465,6 +472,63 @@ export async function toggleFriendUid(
   return next;
 }
 
+export async function fetchFriendProfiles(friendUids: string[]): Promise<UserPublicProfile[]> {
+  const uniqueIds = Array.from(new Set(friendUids.filter(Boolean))).slice(0, 50);
+  if (uniqueIds.length === 0) return [];
+
+  try {
+    const results: UserPublicProfile[] = [];
+    const snaps = await Promise.all(
+      uniqueIds.map((id) => getDoc(doc(db, 'users_public', id)))
+    );
+    for (const snap of snaps) {
+      if (snap.exists()) {
+        const data = snap.data() as UserPublicProfile;
+        if (!data.isBanned) results.push(data);
+      }
+    }
+    return results;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'users_public');
+    return [];
+  }
+}
+
+export async function searchPlayersByUsername(
+  searchText: string,
+  excludeUid?: string
+): Promise<UserPublicProfile[]> {
+  const needle = searchText.trim().toLowerCase();
+  if (needle.length < 2) return [];
+
+  try {
+    const q = query(
+      collection(db, 'users_public'),
+      where('isBanned', '==', false),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    const matches: UserPublicProfile[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as UserPublicProfile;
+      if (excludeUid && data.uid === excludeUid) return;
+      if (data.username?.toLowerCase().includes(needle)) {
+        matches.push(data);
+      }
+    });
+    matches.sort((a, b) => {
+      const aStarts = a.username.toLowerCase().startsWith(needle) ? 0 : 1;
+      const bStarts = b.username.toLowerCase().startsWith(needle) ? 0 : 1;
+      if (aStarts !== bStarts) return aStarts - bStarts;
+      return b.totalPoints - a.totalPoints;
+    });
+    return matches.slice(0, 8);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'users_public');
+    return [];
+  }
+}
+
 export async function recordMatchResult(
   uid: string,
   profile: UserPublicProfile,
@@ -492,8 +556,11 @@ export async function recordMatchResult(
   const newCorrect = profile.correctAnswers + correctC;
   const newTotalQ = profile.totalQuestions + totalQ;
   const newBestStreak = Math.max(profile.bestStreak, myStanding.bestStreak);
-  const xpGain = 120 + correctC * 35 + (isVictory ? 180 : 0);
-  const qCoinsGain = 20 + correctC * 5 + (isVictory ? 40 : 0);
+  const baseXpGain = 120 + correctC * 35 + (isVictory ? 180 : 0);
+  const baseQCoinsGain = 20 + correctC * 5 + (isVictory ? 40 : 0);
+  const streakMult = getDailyStreakMultiplier(profile.lastCheckInDate, profile.checkInStreak).multiplier;
+  const xpGain = Math.min(1500, Math.round(baseXpGain * streakMult));
+  const qCoinsGain = Math.min(200, Math.round(baseQCoinsGain * streakMult));
   const newQCoins = (profile.qCoins || 0) + qCoinsGain;
   const newXp = profile.xp + xpGain;
   const { level: newLevel } = calculateLevelFromXp(newXp);
@@ -1198,11 +1265,18 @@ export async function deleteTriviaPack(packId: string): Promise<void> {
 export async function updateUserPreferences(
   uid: string,
   profile: UserPublicProfile,
-  prefs: { preferredLanguage?: AppLanguage; premiumTheme?: PremiumThemeId }
+  prefs: {
+    preferredLanguage?: AppLanguage;
+    premiumTheme?: PremiumThemeId;
+    avatarGlow?: AvatarGlowId;
+    victoryEmote?: VictoryEmoteId;
+  }
 ): Promise<UserPublicProfile> {
   const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
   if (prefs.preferredLanguage) payload.preferredLanguage = prefs.preferredLanguage;
   if (prefs.premiumTheme) payload.premiumTheme = prefs.premiumTheme;
+  if (prefs.avatarGlow) payload.avatarGlow = prefs.avatarGlow;
+  if (prefs.victoryEmote) payload.victoryEmote = prefs.victoryEmote;
   try {
     await updateDoc(doc(db, 'users_public', uid), payload);
   } catch (error) {
@@ -1212,6 +1286,8 @@ export async function updateUserPreferences(
     ...profile,
     ...(prefs.preferredLanguage ? { preferredLanguage: prefs.preferredLanguage } : {}),
     ...(prefs.premiumTheme ? { premiumTheme: prefs.premiumTheme } : {}),
+    ...(prefs.avatarGlow ? { avatarGlow: prefs.avatarGlow } : {}),
+    ...(prefs.victoryEmote ? { victoryEmote: prefs.victoryEmote } : {}),
   };
 }
 

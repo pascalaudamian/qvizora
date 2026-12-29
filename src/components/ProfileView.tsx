@@ -15,6 +15,7 @@ import {
 import type { User } from 'firebase/auth';
 import { PlayerAvatar } from './PlayerAvatar';
 import { DailyCheckInCard } from './DailyCheckInCard';
+import { StreakMultiplierBanner } from './StreakMultiplierBanner';
 import { QuestsChecklistPanel } from './QuestsChecklistPanel';
 import { LeagueBadge } from './LeagueBadge';
 import { CategoryMasteryTracker } from './CategoryMasteryTracker';
@@ -219,6 +220,7 @@ export function ProfileView({
             avatarId={avatarId}
             color={avatarColor}
             frameId={profile.equippedFrame}
+            glowId={profile.avatarGlow}
             size="lg"
           />
           <div className="space-y-1.5">
@@ -260,6 +262,15 @@ export function ProfileView({
         </button>
       </section>
 
+      {/* Daily Streak Reward Multiplier Banner */}
+      <StreakMultiplierBanner
+        variant="profile"
+        uid={user.uid}
+        profile={profile}
+        language={language}
+        onProfileUpdated={onProfileUpdated}
+      />
+
       {/* Daily Check-In Streak Rewards */}
       <DailyCheckInCard
         uid={user.uid}
@@ -271,6 +282,7 @@ export function ProfileView({
       <QuestsChecklistPanel
         uid={user.uid}
         profile={profile}
+        language={language}
         onProfileUpdated={onProfileUpdated}
         onStartMatch={onStartMatch}
       />

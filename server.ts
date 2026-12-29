@@ -15,6 +15,7 @@ import {
   createBotOpponent,
   type MatchPairing,
 } from './src/server/matchmaking';
+import { PresenceRegistry } from './src/server/presence';
 import { requireAdminHttp, requireAuthHttp } from './src/server/authVerify';
 import { StripeBillingService } from './src/server/stripeBilling';
 import {
@@ -30,7 +31,9 @@ import {
   DIFFICULTY_CONFIG,
   getEffectiveTimeLimitMs,
   getQuestionProgression,
+  isValidAvatarGlowId,
   isValidReactionId,
+  isValidVictoryEmoteId,
   normalizeQuestionText,
   toCategoryKey,
 } from './src/shared/constants';
@@ -39,6 +42,8 @@ import type {
   AppLanguage,
   ClientWsMessage,
   DifficultyLevel,
+  DirectRoomInvite,
+  FriendPresenceEntry,
   GameMode,
   LeagueId,
   LifelineNotice,
@@ -132,6 +137,7 @@ const tournamentManager = new TournamentManager(serverQuestionPool);
 const antiCheat = new AntiCheatGuard();
 const analytics = new AnalyticsStore();
 const matchmaking = new MatchmakingService();
+const presence = new PresenceRegistry();
 const stripeBilling = new StripeBillingService();
 const socketIds = new WeakMap<WebSocket, string>();
 
@@ -308,6 +314,8 @@ function buildStandings(room: ServerRoom): RoomStanding[] {
       avatarId: p.avatarId,
       avatarColor: p.avatarColor,
       equippedFrame: p.equippedFrame,
+      avatarGlow: p.avatarGlow,
+      victoryEmote: p.victoryEmote,
       score: p.score,
       correctCount: p.correctCount,
       totalQuestions,
@@ -340,6 +348,8 @@ function serializeRoom(room: ServerRoom): PublicRoomSnapshot {
     avatarId: p.avatarId,
     avatarColor: p.avatarColor,
     equippedFrame: p.equippedFrame,
+    avatarGlow: p.avatarGlow,
+    victoryEmote: p.victoryEmote,
     isHost: p.isHost,
     isReady: p.isReady,
     connected: p.connected,
@@ -417,6 +427,51 @@ function sendJson(ws: WebSocket | null, payload: ServerWsMessage): void {
   }
 }
 
+function computePresenceEntry(playerId: string): FriendPresenceEntry {
+  const now = Date.now();
+  if (!presence.isOnline(playerId)) {
+    return {
+      playerId,
+      status: 'offline',
+      roomCode: null,
+      isRoomPublic: false,
+      updatedAt: now,
+    };
+  }
+
+  for (const r of rooms.values()) {
+    const p = r.players.get(playerId);
+    if (p && p.connected) {
+      if (r.status === 'waiting') {
+        return {
+          playerId,
+          status: 'in_room',
+          roomCode: r.isPublic ? r.roomCode : null,
+          isRoomPublic: r.isPublic,
+          updatedAt: now,
+        };
+      }
+      if (r.status === 'countdown' || r.status === 'question' || r.status === 'reveal') {
+        return {
+          playerId,
+          status: 'in_match',
+          roomCode: null,
+          isRoomPublic: r.isPublic,
+          updatedAt: now,
+        };
+      }
+    }
+  }
+
+  return {
+    playerId,
+    status: 'online',
+    roomCode: null,
+    isRoomPublic: false,
+    updatedAt: now,
+  };
+}
+
 function broadcastRoom(room: ServerRoom): void {
   room.updatedAt = Date.now();
   const snapshot = serializeRoom(room);
@@ -431,6 +486,9 @@ function broadcastRoom(room: ServerRoom): void {
       } catch {
         // ignore closed sockets
       }
+    }
+    if (!player.isBot) {
+      presence.notifyUserStateChange(player.playerId, computePresenceEntry(player.playerId));
     }
   }
 }
@@ -907,6 +965,8 @@ function createRankedRoomFromPairing(pairing: MatchPairing): void {
     avatarId: pairing.entryA.avatarId,
     avatarColor: pairing.entryA.avatarColor,
     equippedFrame: pairing.entryA.equippedFrame,
+    avatarGlow: pairing.entryA.avatarGlow,
+    victoryEmote: pairing.entryA.victoryEmote,
     isHost: true,
     isReady: true,
     connected: true,
@@ -942,6 +1002,8 @@ function createRankedRoomFromPairing(pairing: MatchPairing): void {
       avatarId: pairing.entryB.avatarId,
       avatarColor: pairing.entryB.avatarColor,
       equippedFrame: pairing.entryB.equippedFrame,
+      avatarGlow: pairing.entryB.avatarGlow,
+      victoryEmote: pairing.entryB.victoryEmote,
       isHost: false,
       isReady: true,
       connected: true,
@@ -1083,6 +1145,8 @@ const createRoomSchema = z.object({
   avatarId: z.string().min(1).max(32),
   avatarColor: z.string().min(4).max(16),
   equippedFrame: z.string().max(32).optional(),
+  avatarGlow: z.string().max(32).optional(),
+  victoryEmote: z.string().max(32).optional(),
   mode: z.enum(['solo', 'multiplayer_classic', 'multiplayer_turn']),
   category: z.string().min(2).max(64),
   language: z.enum(['en', 'ro']).optional(),
@@ -1102,6 +1166,8 @@ const quickMatchSchema = z.object({
   avatarId: z.string().min(1).max(32),
   avatarColor: z.string().min(4).max(16),
   equippedFrame: z.string().max(32).optional(),
+  avatarGlow: z.string().max(32).optional(),
+  victoryEmote: z.string().max(32).optional(),
   category: z.string().min(2).max(64),
   language: z.enum(['en', 'ro']).optional(),
   questionCount: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
@@ -1118,6 +1184,8 @@ const joinRoomSchema = z.object({
   avatarId: z.string().min(1).max(32),
   avatarColor: z.string().min(4).max(16),
   equippedFrame: z.string().max(32).optional(),
+  avatarGlow: z.string().max(32).optional(),
+  victoryEmote: z.string().max(32).optional(),
 });
 
 const rankedQueueJoinSchema = z.object({
@@ -1127,6 +1195,8 @@ const rankedQueueJoinSchema = z.object({
   avatarId: z.string().min(1).max(32),
   avatarColor: z.string().min(4).max(16),
   equippedFrame: z.string().max(32).optional(),
+  avatarGlow: z.string().max(32).optional(),
+  victoryEmote: z.string().max(32).optional(),
   rating: z.number().min(0).max(5000).optional(),
   league: z.enum(['bronze', 'silver', 'gold', 'diamond', 'elite']).optional(),
   category: z.string().min(2).max(64).optional(),
@@ -1135,6 +1205,23 @@ const rankedQueueJoinSchema = z.object({
 
 const checkDuplicateSchema = z.object({
   text: z.string().trim().min(4).max(320),
+});
+
+const presenceRegisterSchema = z.object({
+  type: z.literal('presence:register'),
+  playerId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+  username: z.string().trim().min(2).max(24),
+  avatarId: z.string().min(1).max(32),
+  avatarColor: z.string().min(4).max(16),
+  equippedFrame: z.string().max(32).optional(),
+  friendIds: z.array(z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/)).max(50),
+});
+
+const inviteSendSchema = z.object({
+  type: z.literal('invite:send'),
+  roomCode: z.string().trim().min(4).max(12),
+  fromPlayerId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+  toPlayerId: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
 });
 
 function sanitizeText(raw: string): string {
@@ -1548,6 +1635,143 @@ async function bootstrap() {
         return;
       }
 
+      // ---------- Live Friend Presence & Direct Room Invites ----------
+      if (msg.type === 'presence:register') {
+        const parsed = presenceRegisterSchema.safeParse(msg);
+        if (!parsed.success) return;
+        const d = parsed.data;
+        if (!antiCheat.rateLimiter.allow(`pres:${d.playerId}`, 12, 5000)) return;
+        const entries = presence.register(
+          ws,
+          {
+            playerId: d.playerId,
+            username: sanitizeText(d.username) || 'Player',
+            avatarId: d.avatarId,
+            avatarColor: d.avatarColor,
+            equippedFrame: d.equippedFrame,
+          },
+          d.friendIds,
+          computePresenceEntry
+        );
+        sendJson(ws, { type: 'presence:snapshot', entries });
+        return;
+      }
+
+      if (msg.type === 'invite:send') {
+        const parsed = inviteSendSchema.safeParse(msg);
+        if (!parsed.success) return;
+        const { fromPlayerId, toPlayerId } = parsed.data;
+        const roomCode = parsed.data.roomCode.toUpperCase();
+
+        if (!antiCheat.rateLimiter.allow(`inv:${fromPlayerId}`, 6, 10000)) {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'rate_limited',
+          });
+          return;
+        }
+        if (fromPlayerId === toPlayerId) return;
+
+        const targetRoom = rooms.get(roomCode);
+        if (!targetRoom || targetRoom.status !== 'waiting') {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'room_unavailable',
+          });
+          return;
+        }
+        const senderPlayer = targetRoom.players.get(fromPlayerId);
+        if (!senderPlayer || senderPlayer.socket !== ws) {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'not_in_room',
+          });
+          return;
+        }
+        if (targetRoom.players.size >= targetRoom.maxPlayers) {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'room_full',
+          });
+          return;
+        }
+        if (targetRoom.players.has(toPlayerId)) {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'already_in_room',
+          });
+          return;
+        }
+        if (!presence.isOnline(toPlayerId)) {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'offline',
+          });
+          return;
+        }
+        if (!presence.canSendInvite(fromPlayerId, toPlayerId, roomCode, 8000)) {
+          sendJson(ws, {
+            type: 'invite:ack',
+            toPlayerId,
+            roomCode,
+            delivered: false,
+            reason: 'cooldown',
+          });
+          return;
+        }
+
+        const now = Date.now();
+        const invite: DirectRoomInvite = {
+          inviteId: `inv_${crypto.randomBytes(6).toString('hex')}`,
+          roomCode,
+          fromPlayerId,
+          fromUsername: senderPlayer.username,
+          fromAvatarId: senderPlayer.avatarId,
+          fromAvatarColor: senderPlayer.avatarColor,
+          fromFrame: senderPlayer.equippedFrame,
+          category: targetRoom.packTitle || targetRoom.category,
+          mode: targetRoom.mode,
+          questionCount: targetRoom.questionCount,
+          timerPreset: targetRoom.timerPreset,
+          playerCount: targetRoom.players.size,
+          maxPlayers: targetRoom.maxPlayers,
+          language: targetRoom.language,
+          sentAt: now,
+          expiresAt: now + 30000,
+        };
+
+        const delivered = presence.sendToUser(toPlayerId, {
+          type: 'invite:received',
+          invite,
+        });
+        sendJson(ws, {
+          type: 'invite:ack',
+          toPlayerId,
+          roomCode,
+          delivered,
+          reason: delivered ? undefined : 'offline',
+        });
+        return;
+      }
+
       // ---------- Bracket Tournament Events ----------
       if (msg.type === 'tournament:create') {
         tournamentManager.handleCreate(ws, msg);
@@ -1618,6 +1842,8 @@ async function bootstrap() {
           avatarId: d.avatarId,
           avatarColor: d.avatarColor,
           equippedFrame: d.equippedFrame ? sanitizeText(d.equippedFrame) : undefined,
+          avatarGlow: isValidAvatarGlowId(d.avatarGlow) ? d.avatarGlow : 'none',
+          victoryEmote: isValidVictoryEmoteId(d.victoryEmote) ? d.victoryEmote : 'crown',
           rating,
           league,
           category: d.category ? sanitizeText(d.category) : 'All Categories',
@@ -1710,6 +1936,8 @@ async function bootstrap() {
           avatarId: data.avatarId,
           avatarColor: data.avatarColor,
           equippedFrame: data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined,
+          avatarGlow: isValidAvatarGlowId(data.avatarGlow) ? data.avatarGlow : 'none',
+          victoryEmote: isValidVictoryEmoteId(data.victoryEmote) ? data.victoryEmote : 'crown',
           isHost: true,
           isReady: true,
           connected: true,
@@ -1852,6 +2080,8 @@ async function bootstrap() {
             avatarId: data.avatarId,
             avatarColor: data.avatarColor,
             equippedFrame: data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined,
+            avatarGlow: isValidAvatarGlowId(data.avatarGlow) ? data.avatarGlow : 'none',
+            victoryEmote: isValidVictoryEmoteId(data.victoryEmote) ? data.victoryEmote : 'crown',
             isHost: false,
             isReady: true,
             connected: true,
@@ -1894,6 +2124,8 @@ async function bootstrap() {
           avatarId: data.avatarId,
           avatarColor: data.avatarColor,
           equippedFrame: data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined,
+          avatarGlow: isValidAvatarGlowId(data.avatarGlow) ? data.avatarGlow : 'none',
+          victoryEmote: isValidVictoryEmoteId(data.victoryEmote) ? data.victoryEmote : 'crown',
           isHost: true,
           isReady: true,
           connected: true,
@@ -2031,6 +2263,8 @@ async function bootstrap() {
           existingPlayer.avatarId = data.avatarId;
           existingPlayer.avatarColor = data.avatarColor;
           existingPlayer.equippedFrame = data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined;
+          if (isValidAvatarGlowId(data.avatarGlow)) existingPlayer.avatarGlow = data.avatarGlow;
+          if (isValidVictoryEmoteId(data.victoryEmote)) existingPlayer.victoryEmote = data.victoryEmote;
           existingPlayer.lastSeenAt = Date.now();
           socketMeta.set(ws, { roomCode: code, playerId: existingPlayer.playerId });
           broadcastRoom(room);
@@ -2052,6 +2286,8 @@ async function bootstrap() {
           avatarId: data.avatarId,
           avatarColor: data.avatarColor,
           equippedFrame: data.equippedFrame ? sanitizeText(data.equippedFrame) : undefined,
+          avatarGlow: isValidAvatarGlowId(data.avatarGlow) ? data.avatarGlow : 'none',
+          victoryEmote: isValidVictoryEmoteId(data.victoryEmote) ? data.victoryEmote : 'crown',
           isHost: false,
           isReady: true,
           connected: true,
@@ -2123,6 +2359,7 @@ async function bootstrap() {
           const leavingHost = player.isHost;
           room.players.delete(player.playerId);
           room.turnOrder = room.turnOrder.filter((id) => id !== player.playerId);
+          presence.notifyUserStateChange(player.playerId, computePresenceEntry(player.playerId));
           sendJson(ws, { type: 'room:left', roomCode: room.roomCode });
           if (room.players.size === 0) {
             clearRoomTimers(room);
@@ -2228,6 +2465,25 @@ async function bootstrap() {
           }
           break;
         }
+        case 'room:customize': {
+          if (room.status !== 'waiting') return;
+          if (!antiCheat.rateLimiter.allow(`custom:${room.roomCode}:${player.playerId}`, 8, 2000)) {
+            return;
+          }
+          let changed = false;
+          if (isValidAvatarGlowId(msg.avatarGlow) && msg.avatarGlow !== player.avatarGlow) {
+            player.avatarGlow = msg.avatarGlow;
+            changed = true;
+          }
+          if (isValidVictoryEmoteId(msg.victoryEmote) && msg.victoryEmote !== player.victoryEmote) {
+            player.victoryEmote = msg.victoryEmote;
+            changed = true;
+          }
+          if (changed) {
+            broadcastRoom(room);
+          }
+          break;
+        }
         case 'room:start': {
           if (!player.isHost || room.status !== 'waiting') return;
           beginCountdown(room, undefined, Boolean(room.packTitle));
@@ -2257,6 +2513,8 @@ async function bootstrap() {
                   avatarId: player.avatarId,
                   avatarColor: player.avatarColor,
                   equippedFrame: player.equippedFrame,
+                  avatarGlow: player.avatarGlow,
+                  victoryEmote: player.victoryEmote,
                   isHost: false,
                   isReady: true,
                   connected: true,
@@ -2319,6 +2577,8 @@ async function bootstrap() {
             avatarId: player.avatarId,
             avatarColor: player.avatarColor,
             equippedFrame: player.equippedFrame,
+            avatarGlow: player.avatarGlow,
+            victoryEmote: player.victoryEmote,
             isHost: true,
             isReady: true,
             connected: true,
@@ -2513,6 +2773,7 @@ async function bootstrap() {
     ws.on('close', () => {
       tournamentManager.handleDisconnect(ws);
       matchmaking.removeBySocket(ws);
+      presence.unregisterSocket(ws, computePresenceEntry);
       const meta = socketMeta.get(ws);
       if (!meta) return;
       const room = rooms.get(meta.roomCode);

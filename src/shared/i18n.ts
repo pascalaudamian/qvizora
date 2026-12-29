@@ -364,6 +364,20 @@ export interface UiDictionary {
     nextReset: string;
     jackpot: string;
     signInPrompt: string;
+    modalSubtitle: string;
+    collected: string;
+    readyNow: string;
+    upcoming: string;
+    bestStreak: string;
+    totalCheckIns: string;
+    claiming: string;
+    levelUpNote: string;
+    openModalBtn: string;
+    claimedPill: string;
+    signInCta: string;
+    done: string;
+    errorFallback: string;
+    multiplierActive: string;
   };
   spinWheel: {
     title: string;
@@ -380,6 +394,61 @@ export interface UiDictionary {
     copyText: string;
     copied: string;
     downloadImage: string;
+    close: string;
+  };
+  friends: {
+    title: string;
+    onlineCount: string;
+    addBtn: string;
+    searchPlaceholder: string;
+    searching: string;
+    noResults: string;
+    noFriendsTitle: string;
+    noFriendsHint: string;
+    guestTitle: string;
+    guestHint: string;
+    signInCta: string;
+    statusOnline: string;
+    statusInLobby: string;
+    statusInMatch: string;
+    statusOffline: string;
+    invite: string;
+    invited: string;
+    inRoom: string;
+    roomFull: string;
+    joinLobby: string;
+    add: string;
+    added: string;
+    remove: string;
+    inviteFriendsBar: string;
+    noOnlineFriends: string;
+    inviteToastTitle: string;
+    inviteToastJoin: string;
+    inviteToastDismiss: string;
+    inviteOfflineError: string;
+    inviteCooldownError: string;
+    closeSearch: string;
+  };
+  audio: {
+    openSettings: string;
+    title: string;
+    subtitle: string;
+    masterSound: string;
+    soundOn: string;
+    soundMuted: string;
+    masterVolume: string;
+    channelsLabel: string;
+    uiClicks: string;
+    uiClicksDesc: string;
+    timerTicks: string;
+    timerTicksDesc: string;
+    matchFeedback: string;
+    matchFeedbackDesc: string;
+    previewLabel: string;
+    testChime: string;
+    testTick: string;
+    resetDefaults: string;
+    savedLocally: string;
     close: string;
   };
 }
@@ -750,6 +819,20 @@ const EN: UiDictionary = {
     nextReset: 'Next reset',
     jackpot: 'Jackpot',
     signInPrompt: 'Sign in to claim daily check-in streaks.',
+    modalSubtitle: 'Log in on consecutive days (UTC) to earn escalating Q-Coins and XP.',
+    collected: 'Collected',
+    readyNow: 'Ready now',
+    upcoming: 'Upcoming',
+    bestStreak: 'Best streak',
+    totalCheckIns: 'Total check-ins',
+    claiming: 'Claiming...',
+    levelUpNote: 'Level Up! You reached Level',
+    openModalBtn: 'Daily Bonus',
+    claimedPill: 'Checked In',
+    signInCta: 'Sign In to Claim',
+    done: 'Done',
+    errorFallback: 'Unable to claim daily reward right now.',
+    multiplierActive: 'Match XP & Q-Coins multiplier',
   },
   spinWheel: {
     title: 'Daily Reward Wheel',
@@ -767,6 +850,61 @@ const EN: UiDictionary = {
     copied: 'Copied!',
     downloadImage: 'Download Card',
     close: 'Close',
+  },
+  friends: {
+    title: 'Friends & Online',
+    onlineCount: 'online',
+    addBtn: 'Add Friend',
+    searchPlaceholder: 'Search player username...',
+    searching: 'Searching...',
+    noResults: 'No matching players found.',
+    noFriendsTitle: 'No friends yet',
+    noFriendsHint: 'Search by username to see who is online and send instant match invites.',
+    guestTitle: 'Play with Friends',
+    guestHint: 'Sign in to save friends, see live online status, and send 1-click room invites.',
+    signInCta: 'Sign In',
+    statusOnline: 'Online',
+    statusInLobby: 'In Lobby',
+    statusInMatch: 'In Match',
+    statusOffline: 'Offline',
+    invite: 'Invite',
+    invited: 'Sent',
+    inRoom: 'In Room',
+    roomFull: 'Full',
+    joinLobby: 'Join',
+    add: 'Add',
+    added: 'Friend',
+    remove: 'Remove friend',
+    inviteFriendsBar: 'Invite Online Friends',
+    noOnlineFriends: 'None online right now — share the code above or invite when friends connect.',
+    inviteToastTitle: 'invited you to play',
+    inviteToastJoin: 'Join Now',
+    inviteToastDismiss: 'Dismiss',
+    inviteOfflineError: 'Friend is currently offline.',
+    inviteCooldownError: 'Invite already sent — wait a few seconds.',
+    closeSearch: 'Done',
+  },
+  audio: {
+    openSettings: 'Audio settings',
+    title: 'Audio Settings',
+    subtitle: 'Tune sound effects live for this device.',
+    masterSound: 'Master Sound',
+    soundOn: 'Sound On',
+    soundMuted: 'Muted',
+    masterVolume: 'Master Volume',
+    channelsLabel: 'Sound Channels',
+    uiClicks: 'UI Clicks',
+    uiClicksDesc: 'Buttons, tabs, and lobby selectors',
+    timerTicks: 'Countdown & Timer Ticks',
+    timerTicksDesc: 'Pre-match countdown and clock urgency cues',
+    matchFeedback: 'Match Feedback & Fanfares',
+    matchFeedbackDesc: 'Answers, streaks, lifelines, and victory audio',
+    previewLabel: 'Test Audio',
+    testChime: 'Test Chime',
+    testTick: 'Test Tick',
+    resetDefaults: 'Reset Defaults',
+    savedLocally: 'Saved on this device',
+    close: 'Done',
   },
 };
 
@@ -1136,6 +1274,20 @@ const RO: UiDictionary = {
     nextReset: 'Resetare în',
     jackpot: 'Jackpot',
     signInPrompt: 'Conectează-te pentru a revendica seriile zilnice.',
+    modalSubtitle: 'Intră în zile consecutive (UTC) pentru Q-Coins și XP tot mai mari.',
+    collected: 'Colectat',
+    readyNow: 'Disponibil acum',
+    upcoming: 'Urmează',
+    bestStreak: 'Cea mai bună serie',
+    totalCheckIns: 'Total prezențe',
+    claiming: 'Se revendică...',
+    levelUpNote: 'Nivel Nou! Ai ajuns la Nivelul',
+    openModalBtn: 'Bonus Zilnic',
+    claimedPill: 'Revendicat',
+    signInCta: 'Conectează-te pentru Bonus',
+    done: 'Gata',
+    errorFallback: 'Nu s-a putut revendica bonusul zilnic acum.',
+    multiplierActive: 'Multiplicator XP și Q-Coins per meci',
   },
   spinWheel: {
     title: 'Roata Recompenselor Zilnice',
@@ -1153,6 +1305,61 @@ const RO: UiDictionary = {
     copied: 'Copiat!',
     downloadImage: 'Descarcă Imaginea',
     close: 'Închide',
+  },
+  friends: {
+    title: 'Prieteni și Online',
+    onlineCount: 'online',
+    addBtn: 'Adaugă Prieten',
+    searchPlaceholder: 'Caută nume de jucător...',
+    searching: 'Se caută...',
+    noResults: 'Niciun jucător găsit.',
+    noFriendsTitle: 'Niciun prieten încă',
+    noFriendsHint: 'Caută după nume pentru a vedea cine este online și a trimite invitații rapide.',
+    guestTitle: 'Joacă cu Prietenii',
+    guestHint: 'Conectează-te pentru a salva prieteni, a vedea statusul live și a trimite invitații instant.',
+    signInCta: 'Conectare',
+    statusOnline: 'Online',
+    statusInLobby: 'În Lobby',
+    statusInMatch: 'În Meci',
+    statusOffline: 'Offline',
+    invite: 'Invită',
+    invited: 'Trimis',
+    inRoom: 'În Cameră',
+    roomFull: 'Plină',
+    joinLobby: 'Intră',
+    add: 'Adaugă',
+    added: 'Prieten',
+    remove: 'Șterge prieten',
+    inviteFriendsBar: 'Invită Prieteni Online',
+    noOnlineFriends: 'Nimeni nu este online acum — distribuie codul de mai sus.',
+    inviteToastTitle: 'te-a invitat să jucați',
+    inviteToastJoin: 'Intră Acum',
+    inviteToastDismiss: 'Respinge',
+    inviteOfflineError: 'Prietenul este momentan offline.',
+    inviteCooldownError: 'Invitație deja trimisă — așteaptă câteva secunde.',
+    closeSearch: 'Gata',
+  },
+  audio: {
+    openSettings: 'Setări audio',
+    title: 'Setări Audio',
+    subtitle: 'Ajustează efectele sonore live pentru acest dispozitiv.',
+    masterSound: 'Sunet Principal',
+    soundOn: 'Sunet Activat',
+    soundMuted: 'Dezactivat',
+    masterVolume: 'Volum Principal',
+    channelsLabel: 'Canale Audio',
+    uiClicks: 'Click-uri Interfață',
+    uiClicksDesc: 'Butoane, taburi și selecții din lobby',
+    timerTicks: 'Numărătoare și Tic-Tac',
+    timerTicksDesc: 'Semnale pentru cronometru și ultimele secunde',
+    matchFeedback: 'Feedback Meci și Fanfare',
+    matchFeedbackDesc: 'Răspunsuri, serii, ajutoare și sunet de victorie',
+    previewLabel: 'Testează Sunetul',
+    testChime: 'Test Clopoțel',
+    testTick: 'Test Tic-Tac',
+    resetDefaults: 'Resetează',
+    savedLocally: 'Salvat pe acest dispozitiv',
+    close: 'Gata',
   },
 };
 

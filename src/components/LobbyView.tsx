@@ -1,35 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
+import confetti from 'canvas-confetti';
 import {
   ArrowRight,
+  CalendarCheck2,
+  Check,
   ClipboardCheck,
+  Clock,
+  Coins,
   Compass,
   Gift,
   Globe,
   Lock,
   Play,
   RefreshCw,
+  Sparkles,
   Timer,
   Users,
   Zap,
 } from 'lucide-react';
+import { DailyCheckInModal } from './DailyCheckInModal';
+import { DailyQuestsFloatingWidget } from './DailyQuestsFloatingWidget';
 import { DailySpinWheel } from './DailySpinWheel';
+import { FriendsPresenceStrip } from './FriendsPresenceStrip';
+import { StreakMultiplierBanner } from './StreakMultiplierBanner';
 import { soundFx } from '../lib/audio';
+import { claimDailyQuestReward } from '../lib/firestoreService';
 import {
   DAILY_QUESTS,
   DIFFICULTY_CONFIG,
   ROUND_COUNT_OPTIONS,
   TIMER_PRESETS,
   TIMER_PRESET_OPTIONS,
+  formatCountdownMs,
   getClaimableRewardCount,
+  getDailyCheckInStatus,
   getDailyQuestProgress,
   getEffectiveDailyQuestState,
   translateCategoryDescription,
   translateCategoryName,
+  translateDailyQuest,
   translateDifficulty,
 } from '../shared/constants';
 import { getUiDict } from '../shared/i18n';
 import type {
   AppLanguage,
+  FriendPresenceEntry,
   GameMode,
   PublicLobbyListing,
   RoundCount,
@@ -57,6 +72,9 @@ interface LobbyViewProps {
   onJoinRoom: (code: string) => void;
   onOpenQuests?: () => void;
   onSignIn?: () => void;
+  friendProfiles?: UserPublicProfile[];
+  presenceMap?: Record<string, FriendPresenceEntry>;
+  onToggleFriend?: (friendUid: string) => Promise<void> | void;
   totalQuestionsCount: number;
   activeRoomsCount: number;
   errorBanner: string | null;
@@ -99,6 +117,9 @@ export function LobbyView({
   onJoinRoom,
   onOpenQuests,
   onSignIn,
+  friendProfiles = [],
+  presenceMap = {},
+  onToggleFriend,
   totalQuestionsCount,
   activeRoomsCount,
   errorBanner,
@@ -111,8 +132,147 @@ export function LobbyView({
   const [joinCode, setJoinCode] = useState('');
   const [publicRooms, setPublicRooms] = useState<PublicLobbyListing[]>([]);
   const [loadingPublic, setLoadingPublic] = useState(false);
+  const [questNowMs, setQuestNowMs] = useState(() => Date.now());
+  const [busyQuestId, setBusyQuestId] = useState<string | null>(null);
+  const [questBanner, setQuestBanner] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+  const [checkInModalOpen, setCheckInModalOpen] = useState(false);
+
+  const checkInStatus = getDailyCheckInStatus(
+    profile?.lastCheckInDate,
+    profile?.checkInStreak,
+    new Date(questNowMs)
+  );
+
+  // Auto-open the Daily Check-In Bonus modal once per UTC day for signed-in users with an unclaimed reward
+  useEffect(() => {
+    if (!uid || !profile) return;
+    if (!checkInStatus.canClaim) return;
+    const dismissKey = `qvizora_checkin_dismissed_${uid}_${checkInStatus.todayKey}`;
+    try {
+      if (localStorage.getItem(dismissKey) === '1') return;
+    } catch {
+      // continue cleanly if storage is unavailable
+    }
+    const timer = window.setTimeout(() => {
+      setCheckInModalOpen(true);
+    }, 380);
+    return () => window.clearTimeout(timer);
+  }, [uid, profile, checkInStatus.canClaim, checkInStatus.todayKey]);
+
+  const handleCloseCheckInModal = useCallback(() => {
+    setCheckInModalOpen(false);
+    if (uid) {
+      const dismissKey = `qvizora_checkin_dismissed_${uid}_${checkInStatus.todayKey}`;
+      try {
+        localStorage.setItem(dismissKey, '1');
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  }, [uid, checkInStatus.todayKey]);
 
   const dict = getUiDict(language);
+  const isRo = language === 'ro';
+
+  useEffect(() => {
+    const id = window.setInterval(() => setQuestNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const flashQuest = (text: string, tone: 'ok' | 'err' = 'ok') => {
+    setQuestBanner({ text, tone });
+    window.setTimeout(() => setQuestBanner(null), 4500);
+  };
+
+  const handleLobbyClaimQuest = async (questId: string, title: string) => {
+    if (!uid || !profile || !onProfileUpdated) return;
+    setBusyQuestId(questId);
+    try {
+      const res = await claimDailyQuestReward(uid, profile, questId);
+      onProfileUpdated(res.updatedProfile);
+      soundFx.playCorrect(3);
+      try {
+        void confetti({
+          particleCount: 50,
+          spread: 65,
+          origin: { y: 0.6 },
+          colors: ['#F5B731', '#22D3EE', '#A855F7', '#3B82F6'],
+        });
+      } catch {
+        // confetti optional
+      }
+      flashQuest(
+        isRo
+          ? `„${title}” revendicat: +${res.qCoinsAwarded} Q-Coins și +${res.xpAwarded} XP!`
+          : `Claimed "${title}": +${res.qCoinsAwarded} Q-Coins and +${res.xpAwarded} XP!`
+      );
+    } catch (err) {
+      flashQuest(
+        err instanceof Error
+          ? err.message
+          : isRo
+          ? 'Nu s-a putut revendica recompensa.'
+          : 'Unable to claim reward.',
+        'err'
+      );
+    } finally {
+      setBusyQuestId(null);
+    }
+  };
+
+  // Sequential per-quest claims respect firestore.rules canDailyQuestUpdate (+1 claimedId per write).
+  const handleLobbyClaimAllQuests = async () => {
+    if (!uid || !profile || !onProfileUpdated) return;
+    const dState = getEffectiveDailyQuestState(profile.dailyQuestState, new Date(questNowMs));
+    const ready = DAILY_QUESTS.filter((q) => {
+      const p = getDailyQuestProgress(q, dState);
+      return p.completed && !p.claimed;
+    });
+    if (ready.length === 0) return;
+
+    setBusyQuestId('__all__');
+    let current = profile;
+    let totalCoins = 0;
+    let totalXp = 0;
+    let claimed = 0;
+    try {
+      for (const q of ready) {
+        const res = await claimDailyQuestReward(uid, current, q.id);
+        current = res.updatedProfile;
+        onProfileUpdated(current);
+        totalCoins += res.qCoinsAwarded;
+        totalXp += res.xpAwarded;
+        claimed += 1;
+      }
+      soundFx.playCorrect(5);
+      try {
+        void confetti({
+          particleCount: 85,
+          spread: 72,
+          origin: { y: 0.58 },
+          colors: ['#F5B731', '#22D3EE', '#A855F7', '#3B82F6'],
+        });
+      } catch {
+        // confetti optional
+      }
+      flashQuest(
+        isRo
+          ? `${claimed} provocări revendicate: +${totalCoins} Q-Coins și +${totalXp} XP!`
+          : `Claimed ${claimed} daily quests: +${totalCoins} Q-Coins and +${totalXp} XP!`
+      );
+    } catch (err) {
+      flashQuest(
+        err instanceof Error
+          ? err.message
+          : isRo
+          ? 'O parte din recompense nu au putut fi revendicate.'
+          : 'Some quest rewards could not be claimed.',
+        'err'
+      );
+    } finally {
+      setBusyQuestId(null);
+    }
+  };
 
   const fetchPublicLobbies = useCallback(async () => {
     setLoadingPublic(true);
@@ -173,19 +333,60 @@ export function LobbyView({
       {/* Hero Action Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Primary Play Card */}
-        <section className="lg:col-span-8 animate-qv-card-in">
+        <section className="lg:col-span-8 relative z-20 animate-qv-card-in">
           <div className="h-full qvizora-panel qv-panel-hover hover:border-[#2F4273] rounded-2xl p-5 sm:p-7 flex flex-col justify-between gap-5">
           <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA7C7]">
-              <span className="text-[#22D3EE] font-semibold">{dict.lobby.liveArena}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-nums">
-                {totalQuestionsCount}+ {dict.common.questions}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono-nums">
-                {activeRoomsCount} {language === 'ro' ? 'camere active' : 'active rooms'}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#9AA7C7]">
+                <span className="text-[#22D3EE] font-semibold">{dict.lobby.liveArena}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono-nums">
+                  {totalQuestionsCount}+ {dict.common.questions}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono-nums">
+                  {activeRoomsCount} {language === 'ro' ? 'camere active' : 'active rooms'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <DailyQuestsFloatingWidget
+                  uid={uid}
+                  profile={profile}
+                  language={language}
+                  nowMs={questNowMs}
+                  busyQuestId={busyQuestId}
+                  feedback={questBanner}
+                  onClaimQuest={(questId, title) => void handleLobbyClaimQuest(questId, title)}
+                  onClaimAll={() => void handleLobbyClaimAllQuests()}
+                  onOpenFullQuests={onOpenQuests}
+                  onSignIn={onSignIn}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playLobbyClick('select');
+                    setCheckInModalOpen(true);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                    profile && checkInStatus.canClaim
+                      ? 'bg-[#F5B731]/14 border-[#F5B731]/55 text-[#F5B731] hover:bg-[#F5B731]/22 qv-streak-badge-pulse'
+                      : 'bg-[#080E20] border-[#1F2B4D] text-[#C8D3F0] hover:border-[#22D3EE]/60 hover:text-white'
+                  }`}
+                >
+                  {profile && checkInStatus.canClaim ? (
+                    <Gift size={13} className="shrink-0" />
+                  ) : (
+                    <CalendarCheck2 size={13} className="text-[#22D3EE] shrink-0" />
+                  )}
+                  <span>
+                    {profile
+                      ? checkInStatus.canClaim
+                        ? `${dict.checkIn.openModalBtn} · +${checkInStatus.reward.qCoins} Q`
+                        : `${dict.checkIn.claimedPill} (${checkInStatus.effectiveStreak}d)`
+                      : dict.checkIn.openModalBtn}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-white text-balance">
@@ -479,7 +680,7 @@ export function LobbyView({
               return (
                 <div
                   key={item.roomCode}
-                  className={`animate-qv-card-in ${delayClass}`}
+                  className={`animate-qv-player-in ${delayClass}`}
                 >
                   <div className="h-full rounded-xl border border-[#1F2B4D] bg-[#080E20] hover:border-[#3B82F6]/70 hover:shadow-[0_12px_28px_-14px_rgba(59,130,246,0.4)] qv-mode-card p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0 space-y-1">
@@ -504,8 +705,14 @@ export function LobbyView({
                       <span aria-hidden="true">·</span>
                       <span>{formatTimerShort(item.timerPreset)}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="font-mono-nums text-emerald-300">
-                        {item.playerCount}/{item.maxPlayers}
+                      <span className="inline-flex items-center gap-1.5 font-mono-nums text-emerald-300">
+                        <span className="qv-ready-indicator-dot" aria-hidden="true">
+                          <span className="qv-ready-indicator-halo" />
+                          <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+                        </span>
+                        <span>
+                          {item.playerCount}/{item.maxPlayers}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -526,80 +733,226 @@ export function LobbyView({
         )}
       </section>
 
-      {/* Daily Quests & Achievement Checklist Strip */}
+      {/* Inline Friends & Live Online Presence */}
+      <FriendsPresenceStrip
+        uid={uid}
+        friendUids={profile?.friends || []}
+        friendProfiles={friendProfiles}
+        presenceMap={presenceMap}
+        language={language}
+        onToggleFriend={(fUid) => (onToggleFriend ? onToggleFriend(fUid) : undefined)}
+        onJoinPublicRoom={onJoinRoom}
+        onSignIn={() => onSignIn?.()}
+      />
+
+      {/* Daily Streak Reward Multiplier Banner */}
+      <StreakMultiplierBanner
+        variant="lobby"
+        uid={uid}
+        profile={profile}
+        language={language}
+        onProfileUpdated={onProfileUpdated}
+        onOpenStreak={() => {
+          soundFx.playLobbyClick('select');
+          setCheckInModalOpen(true);
+        }}
+        onSignIn={onSignIn}
+      />
+
+      {/* Daily Quests & Bonus Q-Coins Panel */}
       {(() => {
+        const nowDate = new Date(questNowMs);
+        const dailyTotalCoins = DAILY_QUESTS.reduce((sum, q) => sum + q.qCoins, 0);
+        const msUntilReset = getDailyCheckInStatus(
+          profile?.lastCheckInDate,
+          profile?.checkInStreak,
+          nowDate
+        ).msUntilNextReset;
+
         if (profile && onOpenQuests) {
-          const dState = getEffectiveDailyQuestState(profile.dailyQuestState);
-          const completedToday = DAILY_QUESTS.filter(
-            (q) => getDailyQuestProgress(q, dState).completed
-          ).length;
-          const claimable = getClaimableRewardCount(profile);
-          const spotlightQuests = DAILY_QUESTS.slice(0, 3);
+          const dState = getEffectiveDailyQuestState(profile.dailyQuestState, nowDate);
+          const questItems = DAILY_QUESTS.map((q) => ({
+            def: q,
+            localized: translateDailyQuest(q, language),
+            prog: getDailyQuestProgress(q, dState),
+          }));
+          const claimedToday = questItems.filter((i) => i.prog.claimed).length;
+          const claimedCoins = questItems
+            .filter((i) => i.prog.claimed)
+            .reduce((sum, i) => sum + i.def.qCoins, 0);
+          const readyDaily = questItems.filter((i) => i.prog.completed && !i.prog.claimed);
+          const readyCoins = readyDaily.reduce((sum, i) => sum + i.def.qCoins, 0);
+          const totalClaimable = getClaimableRewardCount(profile, nowDate);
+
           return (
-            <section className="qvizora-panel rounded-2xl p-5 space-y-4 border-[#22D3EE]/30 animate-qv-card-in [animation-delay:200ms]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
+            <section className="qvizora-panel rounded-2xl p-5 sm:p-6 space-y-4 border-[#22D3EE]/30 animate-qv-card-in [animation-delay:200ms]">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                   <div className="h-10 w-10 rounded-xl bg-[#22D3EE]/12 border border-[#22D3EE]/30 flex items-center justify-center shrink-0">
-                    {claimable > 0 ? (
+                    {readyDaily.length > 0 ? (
                       <Gift size={19} className="text-[#F5B731]" />
                     ) : (
                       <ClipboardCheck size={19} className="text-[#22D3EE]" />
                     )}
                   </div>
-                  <div className="min-w-0">
-                    <div className="font-display font-bold text-sm text-white flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-display font-bold text-sm sm:text-base text-white flex flex-wrap items-center gap-2">
                       <span>{dict.quests.dailyTitle}</span>
                       <span className="font-mono-nums text-xs text-[#22D3EE]">
-                        {completedToday}/{DAILY_QUESTS.length}
+                        {claimedToday}/{DAILY_QUESTS.length}
                       </span>
-                      {claimable > 0 && (
-                        <span className="text-xs font-bold text-[#F5B731]">
-                          · {claimable} {dict.nav.rewardsReady}
+                      <span className="inline-flex items-center gap-1 font-mono-nums text-xs text-[#F5B731]">
+                        <Coins size={12} />
+                        {claimedCoins}/{dailyTotalCoins} Q
+                      </span>
+                      {readyDaily.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#F5B731]/15 border border-[#F5B731]/40 text-[11px] font-bold text-[#F5B731] qv-streak-badge-pulse">
+                          +{readyCoins} Q {isRo ? 'disponibili' : 'ready'}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#9AA7C7] truncate">{dict.quests.claimAllHint}</p>
+                    <p className="text-xs text-[#9AA7C7] flex flex-wrap items-center gap-1.5">
+                      <span>
+                        {isRo
+                          ? 'Finalizează provocări rapide pentru Q-Coins bonus.'
+                          : 'Finish quick daily trivia challenges for bonus Q-Coins.'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-mono-nums text-white/90">
+                        <Clock size={11} className="text-[#22D3EE]" />
+                        {formatCountdownMs(msUntilReset)}
+                      </span>
+                    </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onOpenQuests}
-                  className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-display font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    claimable > 0
-                      ? 'text-[#050814] bg-[#F5B731] hover:bg-[#fbbf24]'
-                      : 'text-white bg-[#101933] border border-[#2F4273] hover:border-[#22D3EE]'
-                  }`}
-                >
-                  {claimable > 0 ? dict.quests.claimReward : dict.quests.title}
-                  <ArrowRight size={14} />
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {uid && onProfileUpdated && readyDaily.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={busyQuestId !== null}
+                      onClick={() => void handleLobbyClaimAllQuests()}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[38px] rounded-xl text-xs font-display font-bold text-[#050814] bg-[#F5B731] hover:bg-[#fbbf24] disabled:opacity-50 whitespace-nowrap cursor-pointer transition-colors"
+                    >
+                      <Gift size={14} />
+                      {busyQuestId === '__all__'
+                        ? isRo
+                          ? 'Se revendică...'
+                          : 'Claiming...'
+                        : isRo
+                        ? `Revendică Tot (+${readyCoins} Q)`
+                        : `Claim All (+${readyCoins} Q)`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onOpenQuests}
+                    className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[38px] rounded-xl text-xs font-display font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      totalClaimable > 0 && readyDaily.length <= 1
+                        ? 'text-[#050814] bg-[#F5B731] hover:bg-[#fbbf24]'
+                        : 'text-white bg-[#101933] border border-[#2F4273] hover:border-[#22D3EE]'
+                    }`}
+                  >
+                    {isRo ? 'Toate Obiectivele' : 'Full Checklist'}
+                    {totalClaimable > 0 && (
+                      <span className="font-mono-nums text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-black/20">
+                        {totalClaimable}
+                      </span>
+                    )}
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[#182341]">
-                {spotlightQuests.map((q) => {
-                  const prog = getDailyQuestProgress(q, dState);
+              {questBanner && (
+                <div
+                  className={`rounded-xl px-4 py-2.5 text-xs sm:text-sm flex items-center gap-2 border animate-qv-enter ${
+                    questBanner.tone === 'err'
+                      ? 'bg-rose-500/12 border-rose-500/35 text-rose-200'
+                      : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-200'
+                  }`}
+                >
+                  <Sparkles
+                    size={14}
+                    className={questBanner.tone === 'err' ? 'text-rose-300' : 'text-[#F5B731] shrink-0'}
+                  />
+                  <span>{questBanner.text}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-[#182341]">
+                {questItems.map(({ def, localized, prog }) => {
                   const pct = Math.min(100, Math.round((prog.current / prog.target) * 100));
+                  const canClaim = prog.completed && !prog.claimed;
                   return (
-                    <div key={q.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-white font-semibold truncate">{q.title}</span>
-                        <span className="font-mono-nums text-[11px] shrink-0 text-[#9AA7C7]">
-                          {prog.claimed ? dict.common.claimed : `${prog.current}/${prog.target}`}
-                        </span>
+                    <div
+                      key={def.id}
+                      className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 transition-colors ${
+                        prog.claimed
+                          ? 'bg-emerald-500/8 border-emerald-500/35'
+                          : canClaim
+                          ? 'bg-[#101B38] border-[#F5B731]/65 qv-streak-badge-pulse'
+                          : 'bg-[#070C1B]/80 border-[#1A2542]'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-display font-bold text-white leading-snug">
+                            {localized.title}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 font-mono-nums text-[11px] font-bold text-[#F5B731] shrink-0">
+                            <Coins size={11} />+{def.qCoins}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#9AA7C7] leading-snug line-clamp-2">
+                          {localized.description}
+                        </p>
                       </div>
-                      <div className="h-1.5 rounded-full bg-[#0F172E] overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: prog.claimed
-                              ? '#10B981'
-                              : prog.completed
-                              ? '#F5B731'
-                              : q.accent,
-                          }}
-                        />
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-mono-nums">
+                          <span className="text-[#9AA7C7]">
+                            {prog.current}/{prog.target}
+                          </span>
+                          <span style={{ color: prog.claimed ? '#10B981' : canClaim ? '#F5B731' : def.accent }}>
+                            {pct}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-[#0F172E] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: prog.claimed
+                                ? '#10B981'
+                                : canClaim
+                                ? '#F5B731'
+                                : def.accent,
+                            }}
+                          />
+                        </div>
+                        {prog.claimed ? (
+                          <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 pt-0.5">
+                            <Check size={12} />
+                            {dict.common.claimed}
+                          </div>
+                        ) : canClaim && uid && onProfileUpdated ? (
+                          <button
+                            type="button"
+                            disabled={busyQuestId !== null}
+                            onClick={() => void handleLobbyClaimQuest(def.id, localized.title)}
+                            className="mt-1 w-full inline-flex items-center justify-center gap-1 py-1.5 min-h-[34px] rounded-lg text-[11px] font-display font-bold text-[#050814] bg-[#F5B731] hover:bg-[#fbbf24] disabled:opacity-50 cursor-pointer transition-colors"
+                          >
+                            <Gift size={12} />
+                            {busyQuestId === def.id
+                              ? isRo
+                                ? 'Se revendică...'
+                                : 'Claiming...'
+                              : isRo
+                              ? `Revendică +${def.qCoins} Q`
+                              : `Claim +${def.qCoins} Q`}
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -610,28 +963,57 @@ export function LobbyView({
         }
 
         return (
-          <section className="qvizora-panel rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#1F2B4D] animate-qv-card-in [animation-delay:200ms]">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-[#F5B731]/12 border border-[#F5B731]/30 flex items-center justify-center shrink-0">
-                <ClipboardCheck size={19} className="text-[#F5B731]" />
-              </div>
-              <div className="min-w-0">
-                <div className="font-display font-bold text-sm text-white">
-                  {dict.quests.title}
+          <section className="qvizora-panel rounded-2xl p-5 space-y-4 border-[#1F2B4D] animate-qv-card-in [animation-delay:200ms]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="h-10 w-10 rounded-xl bg-[#F5B731]/12 border border-[#F5B731]/30 flex items-center justify-center shrink-0">
+                  <ClipboardCheck size={19} className="text-[#F5B731]" />
                 </div>
-                <p className="text-xs text-[#9AA7C7]">{dict.quests.signInPrompt}</p>
+                <div className="min-w-0">
+                  <div className="font-display font-bold text-sm sm:text-base text-white flex flex-wrap items-center gap-2">
+                    <span>{dict.quests.dailyTitle}</span>
+                    <span className="inline-flex items-center gap-1 font-mono-nums text-xs text-[#F5B731]">
+                      <Coins size={12} />+{dailyTotalCoins} Q-Coins {isRo ? '/ zi' : '/ day'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#9AA7C7]">{dict.quests.signInPrompt}</p>
+                </div>
               </div>
+              {onSignIn && (
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[38px] rounded-xl text-xs font-display font-bold text-white bg-[#101933] border border-[#2F4273] hover:border-[#F5B731] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  {dict.nav.signIn}
+                  <ArrowRight size={14} />
+                </button>
+              )}
             </div>
-            {onSignIn && (
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-display font-bold text-white bg-[#101933] border border-[#2F4273] hover:border-[#F5B731] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                {dict.nav.signIn}
-                <ArrowRight size={14} />
-              </button>
-            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-3 border-t border-[#182341]">
+              {DAILY_QUESTS.map((q) => {
+                const localized = translateDailyQuest(q, language);
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-xl border border-[#1A2542] bg-[#070C1B]/70 px-3 py-2.5 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-display font-bold text-white truncate">
+                        {localized.title}
+                      </span>
+                      <span className="font-mono-nums text-[11px] font-bold text-[#F5B731] shrink-0">
+                        +{q.qCoins} Q
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#647499] leading-snug line-clamp-2">
+                      {localized.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </section>
         );
       })()}
@@ -708,6 +1090,16 @@ export function LobbyView({
           })}
         </div>
       </section>
+
+      <DailyCheckInModal
+        open={checkInModalOpen}
+        uid={uid}
+        profile={profile}
+        language={language}
+        onProfileUpdated={onProfileUpdated}
+        onSignIn={onSignIn}
+        onClose={handleCloseCheckInModal}
+      />
     </div>
   );
 }

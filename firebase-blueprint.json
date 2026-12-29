@@ -31,6 +31,8 @@
         "totalSpins": { "type": "number" },
         "ownedFrames": { "type": "array" },
         "equippedFrame": { "type": "string", "maxLength": 32 },
+        "avatarGlow": { "type": "string", "enum": ["none", "pulse-cyan", "aura-violet", "solar-gold", "emerald-wave", "crimson-flare", "aurora-prism"] },
+        "victoryEmote": { "type": "string", "enum": ["crown", "fireworks", "rocket", "lightning", "starburst", "champ"] },
         "lifelines": { "type": "object" },
         "tournamentWins": { "type": "number" },
         "tournamentsPlayed": { "type": "number" },

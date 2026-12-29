@@ -5,6 +5,7 @@ import {
   Coins,
   Gift,
   Home,
+  Medal,
   RotateCcw,
   Share2,
   ShieldCheck,
@@ -19,10 +20,11 @@ import { LeagueBadge } from './LeagueBadge';
 import { ShareSummaryModal } from './ShareSummaryModal';
 import { QuickReactionsBar } from './QuickReactionsBar';
 import { RollingNumber } from './RollingNumber';
-import { VictoryConfettiCanvas } from './VictoryConfettiCanvas';
+import { VictoryConfettiCanvas, type PodiumRank } from './VictoryConfettiCanvas';
 import {
   ACHIEVEMENT_BADGES,
   formatResponseTime,
+  getVictoryEmoteDef,
   translateCategoryName,
 } from '../shared/constants';
 import { getLeagueForMmr } from '../shared/competitive';
@@ -88,13 +90,24 @@ export function ResultsPodium({
   const [shareOpen, setShareOpen] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const firstPlaceRef = useRef<HTMLDivElement | null>(null);
-  const claimedFirstPlace = room.mode === 'solo' ? didWin : me?.rank === 1;
+  const secondPlaceRef = useRef<HTMLDivElement | null>(null);
+  const thirdPlaceRef = useRef<HTMLDivElement | null>(null);
+  const podiumRank: PodiumRank | null =
+    room.mode === 'solo'
+      ? didWin
+        ? 1
+        : null
+      : me?.rank === 1 || me?.rank === 2 || me?.rank === 3
+      ? me.rank
+      : null;
+  const activeOriginRef =
+    podiumRank === 2 ? secondPlaceRef : podiumRank === 3 ? thirdPlaceRef : firstPlaceRef;
 
   useEffect(() => {
     soundFx.playVictory();
-    // First-place victories trigger the full multi-stage VictoryConfettiCanvas explosion.
-    // Non-first-place players with solid accuracy receive a lighter celebratory pop.
-    if (!claimedFirstPlace && (me?.accuracyPct || 0) >= 60) {
+    // Top 3 podium finishes trigger the multi-stage VictoryConfettiCanvas explosion.
+    // Non-podium players with solid accuracy receive a lighter celebratory pop.
+    if (podiumRank === null && (me?.accuracyPct || 0) >= 60) {
       const colors = ['#22D3EE', '#A855F7', '#3B82F6', '#94A3B8'];
       try {
         void confetti({
@@ -109,23 +122,45 @@ export function ResultsPodium({
         // confetti optional
       }
     }
-  }, [claimedFirstPlace, me?.accuracyPct]);
-
-  const replayVictoryBurst = () => {
-    if (!claimedFirstPlace) return;
-    soundFx.playVictory();
-    setBurstKey((k) => k + 1);
-  };
+  }, [podiumRank, me?.accuracyPct]);
 
   const top3 = [standings[1], standings[0], standings[2]];
+  const winnerEmote = getVictoryEmoteDef(standings[0]?.victoryEmote);
+  const [emoteBurstKey, setEmoteBurstKey] = useState(0);
+
+  const replayPodiumBurst = (targetRank: PodiumRank) => {
+    if (podiumRank !== targetRank) return;
+    soundFx.playVictory();
+    setBurstKey((k) => k + 1);
+    setEmoteBurstKey((k) => k + 1);
+    const burstColors =
+      targetRank === 1
+        ? winnerEmote.confettiColors
+        : targetRank === 2
+        ? ['#E2E8F0', '#38BDF8', '#22D3EE', '#FFFFFF']
+        : ['#CD7F32', '#F59E0B', '#FB923C', '#FDE68A'];
+    try {
+      void confetti({
+        particleCount: targetRank === 1 ? 38 : targetRank === 2 ? 30 : 24,
+        spread: 60,
+        startVelocity: 28,
+        origin: { y: targetRank === 1 ? 0.42 : 0.48 },
+        colors: burstColors,
+        disableForReducedMotion: true,
+      });
+    } catch {
+      // confetti optional
+    }
+  };
   const unlockedBadgeMeta = ACHIEVEMENT_BADGES.filter((b) => earnedBadges.includes(b.id));
 
   return (
     <div className="min-h-screen w-full arena-backdrop px-4 sm:px-6 py-8 flex flex-col">
       <VictoryConfettiCanvas
-        active={claimedFirstPlace}
+        active={podiumRank !== null}
+        podiumRank={podiumRank ?? 1}
         burstKey={burstKey}
-        originRef={firstPlaceRef}
+        originRef={activeOriginRef}
       />
       <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 animate-qv-enter">
         {/* Header */}
@@ -160,35 +195,109 @@ export function ResultsPodium({
               if (!entry) return <div key={`empty-${idx}`} className="w-28 sm:w-36" />;
               const isFirst = entry.rank === 1;
               const isSecond = entry.rank === 2;
+              const isThird = entry.rank === 3;
+              const isMyPodium =
+                podiumRank !== null && entry.rank === podiumRank && entry.playerId === currentPlayerId;
+              const slotRef = isFirst
+                ? firstPlaceRef
+                : isSecond
+                ? secondPlaceRef
+                : thirdPlaceRef;
               const heightClass = isFirst ? 'h-36 sm:h-44' : isSecond ? 'h-28 sm:h-32' : 'h-22 sm:h-26';
-              const accentColor = isFirst ? '#F5B731' : isSecond ? '#94A3B8' : '#CD7F32';
+              const accentColor = isFirst ? '#F5B731' : isSecond ? '#CBD5E1' : '#CD7F32';
+              const pedestalClass = isFirst
+                ? 'qvizora-gold-glow bg-[#F5B731]/12 border-[#F5B731]/60 text-[#F5B731]'
+                : isSecond
+                ? isMyPodium
+                  ? 'bg-slate-300/12 border-slate-300/60 text-slate-200 shadow-[0_0_24px_-8px_rgba(203,213,225,0.45)]'
+                  : 'bg-[#0B1124] border-slate-400/35 text-slate-300'
+                : isMyPodium
+                ? 'bg-[#CD7F32]/15 border-[#CD7F32]/65 text-[#F5C69A] shadow-[0_0_24px_-8px_rgba(205,127,50,0.48)]'
+                : 'bg-[#0B1124] border-[#CD7F32]/30 text-[#D79F6A]';
 
               return (
                 <div key={entry.playerId} className="flex flex-col items-center w-28 sm:w-40">
                   <div
-                    ref={isFirst ? firstPlaceRef : undefined}
-                    className={`mb-3 flex flex-col items-center gap-1.5 relative ${isFirst && claimedFirstPlace ? 'animate-qv-pop' : ''}`}
+                    ref={slotRef}
+                    className={`mb-3 flex flex-col items-center gap-1.5 relative ${isMyPodium ? 'animate-qv-pop' : ''}`}
                   >
                     {isFirst && (
-                      claimedFirstPlace ? (
+                      isMyPodium ? (
                         <button
                           type="button"
-                          onClick={replayVictoryBurst}
-                          aria-label={language === 'ro' ? 'Relansează artificiile de victorie' : 'Replay victory confetti'}
-                          title={language === 'ro' ? 'Click pentru artificii!' : 'Click to celebrate!'}
-                          className="p-1 rounded-full text-[#F5B731] hover:scale-115 active:scale-95 transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B731]/70"
+                          onClick={() => replayPodiumBurst(1)}
+                          aria-label={
+                            language === 'ro'
+                              ? `Relansează emotul ${winnerEmote.labelRo}`
+                              : `Replay ${winnerEmote.labelEn} victory emote`
+                          }
+                          title={
+                            language === 'ro'
+                              ? `${winnerEmote.labelRo} · Click pentru artificii!`
+                              : `${winnerEmote.labelEn} · Click to celebrate!`
+                          }
+                          className="relative p-1.5 rounded-full hover:scale-115 active:scale-95 transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5B731]/70"
                         >
-                          <Trophy size={24} className="drop-shadow-[0_0_10px_rgba(245,183,49,0.65)]" />
+                          <span
+                            key={`podium-burst-${emoteBurstKey}`}
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-1/2 -top-2 text-2xl animate-qv-emote-burst"
+                          >
+                            {winnerEmote.emoji}
+                          </span>
+                          <span
+                            className="inline-flex items-center justify-center text-2xl sm:text-[26px] leading-none animate-qv-emote-float drop-shadow-[0_0_12px_rgba(245,183,49,0.6)]"
+                            style={{ filter: `drop-shadow(0 0 10px ${winnerEmote.accentHex}88)` }}
+                          >
+                            {winnerEmote.emoji}
+                          </span>
                         </button>
                       ) : (
-                        <Trophy size={22} className="text-[#F5B731]" />
+                        <span
+                          className="inline-flex items-center justify-center text-2xl leading-none animate-qv-emote-float"
+                          title={language === 'ro' ? winnerEmote.labelRo : winnerEmote.labelEn}
+                        >
+                          {winnerEmote.emoji}
+                        </span>
                       )
+                    )}
+                    {(isSecond || isThird) && isMyPodium && (
+                      <button
+                        type="button"
+                        onClick={() => replayPodiumBurst(isSecond ? 2 : 3)}
+                        aria-label={
+                          language === 'ro'
+                            ? `Relansează confetti pentru locul ${entry.rank}`
+                            : `Replay confetti for #${entry.rank} podium finish`
+                        }
+                        title={
+                          language === 'ro'
+                            ? `Locul #${entry.rank} · Click pentru confetti!`
+                            : `#${entry.rank} Podium · Click to celebrate!`
+                        }
+                        className={`relative p-1.5 rounded-full hover:scale-115 active:scale-95 transition-transform cursor-pointer focus:outline-none focus-visible:ring-2 ${
+                          isSecond
+                            ? 'text-slate-200 focus-visible:ring-sky-300/70'
+                            : 'text-[#F5C69A] focus-visible:ring-amber-400/70'
+                        }`}
+                      >
+                        <Medal
+                          size={22}
+                          className="animate-qv-emote-float"
+                          style={{
+                            filter: isSecond
+                              ? 'drop-shadow(0 0 8px rgba(56,189,248,0.65))'
+                              : 'drop-shadow(0 0 8px rgba(205,127,50,0.75))',
+                          }}
+                        />
+                      </button>
                     )}
                     <PlayerAvatar
                       username={entry.username}
                       avatarId={entry.avatarId}
                       color={entry.avatarColor}
                       frameId={entry.equippedFrame}
+                      glowId={entry.avatarGlow}
                       size={isFirst ? 'lg' : 'md'}
                     />
                     <span className="font-display font-bold text-sm text-white truncate max-w-full">
@@ -205,9 +314,7 @@ export function ResultsPodium({
                     </span>
                   </div>
                   <div
-                    className={`w-full ${heightClass} rounded-t-2xl border flex items-start justify-center pt-4 font-display font-extrabold text-2xl sm:text-3xl ${
-                      isFirst ? 'qvizora-gold-glow bg-[#F5B731]/12 border-[#F5B731]/60 text-[#F5B731]' : 'bg-[#0B1124] border-[#1F2B4D] text-[#9AA7C7]'
-                    }`}
+                    className={`w-full ${heightClass} rounded-t-2xl border flex items-start justify-center pt-4 font-display font-extrabold text-2xl sm:text-3xl ${pedestalClass}`}
                   >
                     #{entry.rank}
                   </div>
@@ -389,6 +496,7 @@ export function ResultsPodium({
                           avatarId={s.avatarId}
                           color={s.avatarColor}
                           frameId={s.equippedFrame}
+                          glowId={s.avatarGlow}
                           size="xs"
                         />
                         <span className="font-semibold text-white">{s.username}</span>

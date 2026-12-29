@@ -99,7 +99,7 @@ service cloud.firestore {
           'badges', 'friends',
           'qCoins', 'checkInStreak', 'longestCheckInStreak', 'lastCheckInDate', 'totalCheckIns',
           'lastSpinDate', 'totalSpins',
-          'ownedFrames', 'equippedFrame', 'lifelines', 'tournamentWins', 'tournamentsPlayed',
+          'ownedFrames', 'equippedFrame', 'avatarGlow', 'victoryEmote', 'lifelines', 'tournamentWins', 'tournamentsPlayed',
           'dailyQuestState', 'claimedAchievements',
           'categoryStats', 'categoryWins', 'difficultyStats', 'comboStats',
           'mmr', 'peakMmr', 'league', 'seasonKey',
@@ -306,10 +306,12 @@ service cloud.firestore {
     }
 
     function canPrefsUpdate(userId, d, prev, changed) {
-      return changed.hasOnly(['preferredLanguage', 'premiumTheme', 'updatedAt'])
+      return changed.hasOnly(['preferredLanguage', 'premiumTheme', 'avatarGlow', 'victoryEmote', 'updatedAt'])
         && isOwnerActive(userId, d, prev)
         && (!('preferredLanguage' in changed) || d.preferredLanguage in ['en', 'ro'])
-        && (!('premiumTheme' in changed) || d.premiumTheme in ['default', 'midnight-obsidian', 'emerald-cyber', 'royal-amethyst', 'solar-eclipse']);
+        && (!('premiumTheme' in changed) || d.premiumTheme in ['default', 'midnight-obsidian', 'emerald-cyber', 'royal-amethyst', 'solar-eclipse'])
+        && (!('avatarGlow' in changed) || d.avatarGlow in ['none', 'pulse-cyan', 'aura-violet', 'solar-gold', 'emerald-wave', 'crimson-flare', 'aurora-prism'])
+        && (!('victoryEmote' in changed) || d.victoryEmote in ['crown', 'fireworks', 'rocket', 'lightning', 'starburst', 'champ']);
     }
 
     function canSeasonClaimUpdate(userId, d, prev, changed) {
@@ -334,7 +336,7 @@ service cloud.firestore {
           'badges', 'friends',
           'qCoins', 'checkInStreak', 'longestCheckInStreak', 'lastCheckInDate', 'totalCheckIns',
           'lastSpinDate', 'totalSpins',
-          'ownedFrames', 'equippedFrame', 'lifelines', 'tournamentWins', 'tournamentsPlayed',
+          'ownedFrames', 'equippedFrame', 'avatarGlow', 'victoryEmote', 'lifelines', 'tournamentWins', 'tournamentsPlayed',
           'dailyQuestState', 'claimedAchievements',
           'categoryStats', 'categoryWins', 'difficultyStats', 'comboStats',
           'mmr', 'peakMmr', 'league', 'seasonKey',
@@ -348,6 +350,8 @@ service cloud.firestore {
         && (!('username' in changed) || isShortString(d.username, 2, 24))
         && (!('premiumTier' in changed) || d.premiumTier in ['free', 'premium'])
         && (!('premiumTheme' in changed) || d.premiumTheme in ['default', 'midnight-obsidian', 'emerald-cyber', 'royal-amethyst', 'solar-eclipse'])
+        && (!('avatarGlow' in changed) || d.avatarGlow in ['none', 'pulse-cyan', 'aura-violet', 'solar-gold', 'emerald-wave', 'crimson-flare', 'aurora-prism'])
+        && (!('victoryEmote' in changed) || d.victoryEmote in ['crown', 'fireworks', 'rocket', 'lightning', 'starburst', 'champ'])
         && (!('preferredLanguage' in changed) || d.preferredLanguage in ['en', 'ro'])
         && (!('league' in changed) || d.league in ['bronze', 'silver', 'gold', 'diamond', 'elite']);
     }
@@ -391,6 +395,8 @@ service cloud.firestore {
         && d.get('lastSpinDate', '') == '' && d.get('totalSpins', 0) == 0
         && isEmptyList(d.get('ownedFrames', []))
         && d.get('equippedFrame', 'none') == 'none'
+        && d.get('avatarGlow', 'none') in ['none', 'pulse-cyan', 'aura-violet', 'solar-gold', 'emerald-wave', 'crimson-flare', 'aurora-prism']
+        && d.get('victoryEmote', 'crown') in ['crown', 'fireworks', 'rocket', 'lightning', 'starburst', 'champ']
         && isBoundedMap(d.get('lifelines', {}), 4)
         && d.get('tournamentWins', 0) == 0 && d.get('tournamentsPlayed', 0) == 0
         && isBoundedMap(d.get('dailyQuestState', {}), 8)

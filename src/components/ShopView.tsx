@@ -271,11 +271,18 @@ export function ShopView({
             return (
               <div
                 key={frame.id}
-                className={`qvizora-panel rounded-2xl p-5 flex items-center justify-between gap-4 border ${
-                  equipped ? 'border-[#F5B731]/65' : 'border-[#1F2B4D]'
+                className={`qvizora-panel qv-mode-card relative overflow-hidden rounded-2xl p-5 flex items-center justify-between gap-4 border transition-[border-color,box-shadow,transform] duration-200 ${
+                  equipped ? 'border-[#F5B731]/70 shadow-[0_0_24px_-10px_rgba(245,183,49,0.5)]' : 'border-[#1F2B4D] hover:border-white/25'
                 }`}
               >
-                <div className="flex items-center gap-3.5 min-w-0">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-25"
+                  style={{
+                    background: `radial-gradient(circle at 12% 50%, ${frame.glowColor}, ${frame.secondaryGlow} 36%, transparent 72%)`,
+                  }}
+                />
+                <div className="relative z-10 flex items-center gap-3.5 min-w-0">
                   <PlayerAvatar
                     username={profile.username}
                     avatarId={profile.avatarId}
@@ -291,30 +298,32 @@ export function ShopView({
                   </div>
                 </div>
 
-                {equipped ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[#F5B731] shrink-0">
-                    <Check size={14} />
-                    {dict.shop.equipped}
-                  </span>
-                ) : owned ? (
-                  <button
-                    type="button"
-                    disabled={busyKey !== null}
-                    onClick={() => void handleEquipFrame(frame.id, frame.title)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#101933] border border-[#2F4273] hover:border-[#22D3EE] shrink-0 cursor-pointer"
-                  >
-                    {dict.shop.equip}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!affordable || busyKey !== null}
-                    onClick={() => void handleBuyFrame(frame.id, frame.title)}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-[#050814] bg-[#F5B731] hover:bg-[#fbbf24] disabled:opacity-40 disabled:cursor-not-allowed shrink-0 font-mono-nums cursor-pointer"
-                  >
-                    {frame.cost}
-                  </button>
-                )}
+                <div className="relative z-10 shrink-0">
+                  {equipped ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#F5B731]">
+                      <Check size={14} />
+                      {dict.shop.equipped}
+                    </span>
+                  ) : owned ? (
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() => void handleEquipFrame(frame.id, frame.title)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#101933] border border-[#2F4273] hover:border-[#22D3EE] cursor-pointer"
+                    >
+                      {dict.shop.equip}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!affordable || busyKey !== null}
+                      onClick={() => void handleBuyFrame(frame.id, frame.title)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-[#050814] bg-[#F5B731] hover:bg-[#fbbf24] disabled:opacity-40 disabled:cursor-not-allowed font-mono-nums cursor-pointer"
+                    >
+                      {frame.cost}
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}

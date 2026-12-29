@@ -7,12 +7,14 @@ import {
   LogOut,
   Scissors,
   ShieldCheck,
+  SlidersHorizontal,
   Swords,
   Volume2,
   VolumeX,
   XCircle,
   Zap,
 } from 'lucide-react';
+import { AudioSettingsModal } from './AudioSettingsModal';
 import { PlayerAvatar } from './PlayerAvatar';
 import { QuickReactionsBar } from './QuickReactionsBar';
 import { RollingNumber } from './RollingNumber';
@@ -76,6 +78,7 @@ export function GameArena({
   const dict = getUiDict(language);
   const [remainingMs, setRemainingMs] = useState(15000);
   const [countdownNum, setCountdownNum] = useState(3);
+  const [audioOpen, setAudioOpen] = useState(false);
   const lastTickRef = useRef<number>(-1);
   const lastCountdownRef = useRef<number>(-1);
   const lastRevealQRef = useRef<number>(-1);
@@ -210,6 +213,7 @@ export function GameArena({
 
   // Keyboard shortcuts: 1-4 / A-D to answer, Enter to advance reveal
   useEffect(() => {
+    if (audioOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (room.status === 'question' && !isLocked) {
@@ -235,7 +239,7 @@ export function GameArena({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [room.status, room.currentQuestionIndex, room.hostId, room.mode, currentPlayerId, isLocked, eliminatedOptions, onSubmitAnswer, onAdvanceReveal]);
+  }, [audioOpen, room.status, room.currentQuestionIndex, room.hostId, room.mode, currentPlayerId, isLocked, eliminatedOptions, onSubmitAnswer, onAdvanceReveal]);
 
   const progressRatio = Math.max(0, Math.min(1, remainingMs / totalMs));
   const secondsDisplay = Math.ceil(remainingMs / 1000);
@@ -339,6 +343,20 @@ export function GameArena({
                 />
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick('subtle');
+                setAudioOpen(true);
+              }}
+              title={dict.audio.openSettings}
+              aria-label={dict.audio.openSettings}
+              aria-haspopup="dialog"
+              aria-expanded={audioOpen}
+              className="h-9 w-9 rounded-xl bg-[#0B1124] border border-[#1F2B4D] hover:border-[#22D3EE] text-[#9AA7C7] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal size={15} />
+            </button>
             <button
               type="button"
               onClick={onToggleMute}
@@ -448,6 +466,7 @@ export function GameArena({
                     avatarId={activeTurnPlayer.avatarId}
                     color={activeTurnPlayer.avatarColor}
                     frameId={activeTurnPlayer.equippedFrame}
+                    glowId={activeTurnPlayer.avatarGlow}
                     size="xs"
                   />
                   {isMyTurn ? (
@@ -761,6 +780,7 @@ export function GameArena({
                           avatarId={s.avatarId}
                           color={s.avatarColor}
                           frameId={s.equippedFrame}
+                          glowId={s.avatarGlow}
                           size="xs"
                           disconnected={p ? !p.connected : false}
                         />
@@ -794,6 +814,14 @@ export function GameArena({
           )}
         </div>
       </div>
+
+      <AudioSettingsModal
+        open={audioOpen}
+        muted={muted}
+        language={language}
+        onToggleMute={onToggleMute}
+        onClose={() => setAudioOpen(false)}
+      />
     </div>
   );
 }

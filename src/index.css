@@ -400,6 +400,50 @@ body,
   animation: qv-score-bump 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@property --qv-frame-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes qv-frame-spin {
+  from {
+    --qv-frame-angle: 0deg;
+  }
+  to {
+    --qv-frame-angle: 360deg;
+  }
+}
+
+@keyframes qv-frame-aura-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.86;
+    transform: scale(1.09);
+  }
+}
+
+@keyframes qv-frame-sheen-sweep {
+  0% {
+    transform: translate3d(-145%, -145%, 0) rotate(32deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  42% {
+    transform: translate3d(145%, 145%, 0) rotate(32deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(145%, 145%, 0) rotate(32deg);
+    opacity: 0;
+  }
+}
+
 @keyframes qv-holo-shift {
   0% {
     background-position: 0% 50%;
@@ -412,9 +456,222 @@ body,
   }
 }
 
+@keyframes qv-holo-sparkle-twinkle {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.94) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16) rotate(18deg);
+  }
+}
+
+.qv-frame-ring {
+  position: relative;
+  overflow: hidden;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, filter 280ms ease;
+  will-change: transform;
+}
+
+.qv-frame-ring:hover {
+  transform: scale(1.055);
+  filter: brightness(1.09) saturate(1.14);
+}
+
+.qv-frame-conic {
+  position: absolute;
+  inset: -45%;
+  background: var(--qv-frame-conic, conic-gradient(from var(--qv-frame-angle), #22D3EE, #3B82F6, #22D3EE));
+  animation: qv-frame-spin var(--qv-frame-speed, 4.5s) linear infinite;
+  will-change: --qv-frame-angle, transform;
+  pointer-events: none;
+}
+
+.qv-frame-ring:hover .qv-frame-conic {
+  animation-duration: var(--qv-frame-hover-speed, 2.2s);
+}
+
+.qv-frame-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.qv-frame-sheen::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: -30%;
+  width: 60%;
+  height: 160%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 28%,
+    rgba(255, 255, 255, 0.62) 50%,
+    rgba(255, 255, 255, 0.08) 72%,
+    transparent 100%
+  );
+  animation: qv-frame-sheen-sweep var(--qv-frame-sheen-speed, 4.8s) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: var(--qv-frame-sheen-delay, 0s);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.qv-frame-aura {
+  animation: qv-frame-aura-breathe var(--qv-frame-aura-speed, 3.6s) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes qv-frame-fluid-drift {
+  0%, 100% {
+    transform: translate3d(-6%, -4%, 0) scale(1) rotate(0deg);
+    opacity: 0.78;
+  }
+  33% {
+    transform: translate3d(7%, -6%, 0) scale(1.12) rotate(120deg);
+    opacity: 0.96;
+  }
+  66% {
+    transform: translate3d(-4%, 7%, 0) scale(1.06) rotate(240deg);
+    opacity: 0.84;
+  }
+}
+
+@keyframes qv-frame-aurora-orbit-a {
+  0% {
+    transform: rotate(0deg) scale(1);
+    opacity: 0.56;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.14);
+    opacity: 0.88;
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+    opacity: 0.56;
+  }
+}
+
+@keyframes qv-frame-aurora-orbit-b {
+  0% {
+    transform: rotate(360deg) scale(1.08);
+    opacity: 0.42;
+  }
+  50% {
+    transform: rotate(180deg) scale(0.96);
+    opacity: 0.78;
+  }
+  100% {
+    transform: rotate(0deg) scale(1.08);
+    opacity: 0.42;
+  }
+}
+
+@keyframes qv-frame-particle-drift {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translate3d(0, 0, 0) scale(0.7);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(var(--qv-px, 2px), var(--qv-py, -4px), 0) scale(1.22);
+  }
+  70% {
+    opacity: 0.65;
+    transform: translate3d(calc(var(--qv-px, 2px) * -0.6), calc(var(--qv-py, -4px) * 1.1), 0) scale(0.92);
+  }
+}
+
+.qv-frame-aurora-layer {
+  animation: qv-frame-aurora-orbit-a var(--qv-frame-aurora-speed, 5.2s) linear infinite;
+  will-change: transform, opacity;
+}
+
+.qv-frame-aurora-layer-b {
+  animation: qv-frame-aurora-orbit-b calc(var(--qv-frame-aurora-speed, 5.2s) * 1.45) linear infinite;
+  will-change: transform, opacity;
+}
+
+.qv-frame-fluid-radial {
+  animation: qv-frame-fluid-drift calc(var(--qv-frame-speed, 4.5s) * 1.35) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.qv-frame-particle {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: qv-frame-particle-drift var(--qv-p-dur, 2.8s) ease-in-out infinite;
+  animation-delay: var(--qv-p-delay, 0s);
+  will-change: transform, opacity;
+}
+
+.qv-frame-wrap:hover .qv-frame-aurora-layer,
+.qv-frame-wrap:hover .qv-frame-aurora-layer-b {
+  filter: brightness(1.2) saturate(1.2);
+}
+
+.qv-frame-v-cryo {
+  --qv-frame-speed: 5.6s;
+  --qv-frame-hover-speed: 2.6s;
+  --qv-frame-sheen-speed: 4.8s;
+  --qv-frame-aura-speed: 3.8s;
+}
+
+.qv-frame-v-electric {
+  --qv-frame-speed: 2.9s;
+  --qv-frame-hover-speed: 1.45s;
+  --qv-frame-sheen-speed: 3.2s;
+  --qv-frame-aura-speed: 2.2s;
+}
+
+.qv-frame-v-quantum {
+  --qv-frame-speed: 4.2s;
+  --qv-frame-hover-speed: 1.95s;
+  --qv-frame-sheen-speed: 4.4s;
+  --qv-frame-aura-speed: 3.4s;
+}
+
+.qv-frame-v-emerald {
+  --qv-frame-speed: 4.6s;
+  --qv-frame-hover-speed: 2.1s;
+  --qv-frame-sheen-speed: 4.1s;
+  --qv-frame-aura-speed: 3.3s;
+}
+
+.qv-frame-v-solar {
+  --qv-frame-speed: 5.0s;
+  --qv-frame-hover-speed: 2.3s;
+  --qv-frame-sheen-speed: 3.9s;
+  --qv-frame-aura-speed: 3.1s;
+}
+
+.qv-frame-v-nova {
+  --qv-frame-speed: 3.3s;
+  --qv-frame-hover-speed: 1.65s;
+  --qv-frame-sheen-speed: 3.4s;
+  --qv-frame-aura-speed: 2.5s;
+}
+
+.qv-frame-v-holo {
+  --qv-frame-speed: 3.0s;
+  --qv-frame-hover-speed: 1.5s;
+  --qv-frame-sheen-speed: 2.8s;
+  --qv-frame-aura-speed: 2.6s;
+}
+
+.qv-holo-sparkle {
+  animation: qv-holo-sparkle-twinkle 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 .qv-holo-ring {
-  background-size: 280% 280%;
-  animation: qv-holo-shift 4.5s ease-in-out infinite;
+  background-size: 320% 320%;
+  animation: qv-holo-shift 4.2s ease-in-out infinite;
 }
 
 .qv-holo-card {
@@ -550,10 +807,339 @@ body,
   animation: qv-mastery-avatar-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+@keyframes qv-avatar-glow-pulse {
+  0%, 100% {
+    opacity: 0.48;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes qv-avatar-aurora-spin {
+  0% {
+    transform: rotate(0deg) scale(1.04);
+    opacity: 0.65;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.12);
+    opacity: 0.92;
+  }
+  100% {
+    transform: rotate(360deg) scale(1.04);
+    opacity: 0.65;
+  }
+}
+
+@keyframes qv-victory-emote-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.55) rotate(-8deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1.22) rotate(6deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate(-50%, -22px) scale(1.06) rotate(-3deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -32px) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44px) scale(0.9) rotate(0deg);
+  }
+}
+
+@keyframes qv-victory-emote-float {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.08);
+  }
+}
+
+.qv-avatar-glow-halo {
+  animation: qv-avatar-glow-pulse 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.qv-avatar-glow-aurora {
+  animation: qv-avatar-aurora-spin 4.2s linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-qv-emote-burst {
+  animation: qv-victory-emote-burst 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-qv-emote-float {
+  animation: qv-victory-emote-float 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes qv-player-float-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2.5px, 0) scale(1.018);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes qv-ready-dot-glow {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(2.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.45);
+  }
+}
+
+@keyframes qv-ready-card-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.24), 0 0 14px -6px rgba(16, 185, 129, 0.34);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.45), 0 0 22px -4px rgba(16, 185, 129, 0.56);
+  }
+}
+
+.animate-qv-player-in {
+  animation: qv-player-float-in 0.48s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform, opacity;
+}
+
+.qv-ready-card {
+  animation: qv-ready-card-glow 2.4s ease-in-out infinite;
+}
+
+.qv-ready-indicator-dot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.qv-ready-indicator-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgba(52, 211, 153, 0.72);
+  animation: qv-ready-dot-glow 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.qv-presence-halo-cyan {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgba(34, 211, 238, 0.72);
+  animation: qv-ready-dot-glow 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+@keyframes qv-invite-toast-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -16px, 0) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes qv-invite-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-qv-invite-in {
+  animation: qv-invite-toast-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  will-change: transform, opacity;
+}
+
+.animate-qv-invite-timer {
+  transform-origin: left center;
+  animation: qv-invite-timer 30s linear forwards;
+  will-change: transform;
+}
+
+@keyframes qv-claim-glow-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 0 rgba(245, 183, 49, 0.55),
+      0 0 14px -2px rgba(245, 183, 49, 0.42);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow:
+      0 0 0 4px rgba(245, 183, 49, 0),
+      0 0 24px 0 rgba(251, 191, 36, 0.72);
+  }
+}
+
+@keyframes qv-claim-sheen {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-20deg);
+  }
+  38%, 100% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+  }
+}
+
+.qv-claim-reward-btn {
+  position: relative;
+  overflow: hidden;
+  animation: qv-claim-glow-pulse 1.9s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+.qv-claim-reward-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: qv-claim-sheen 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.qv-claim-reward-btn:hover:not(:disabled) {
+  animation-play-state: paused;
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 2px rgba(254, 240, 138, 0.45),
+    0 0 26px 0 rgba(251, 191, 36, 0.8);
+}
+
+.qv-claim-reward-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.qv-claim-reward-btn:disabled,
+.qv-claim-reward-btn:disabled::after {
+  animation: none;
+  box-shadow: none;
+}
+
+.qv-claim-reward-btn:disabled::after {
+  display: none;
+}
+
+@keyframes qv-progress-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes qv-progress-shimmer {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  55%, 100% {
+    transform: translate3d(260%, 0, 0);
+  }
+}
+
+.qv-progress-track {
+  position: relative;
+  border-radius: 9999px;
+  background-color: #131e3a;
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.65);
+}
+
+.qv-progress-fill {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-size: 200% 100%;
+  transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 350ms ease;
+  animation: qv-progress-flow 3.2s linear infinite;
+  will-change: width, background-position;
+}
+
+.qv-progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: qv-progress-shimmer 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.qv-progress-fill-active {
+  background-image: linear-gradient(90deg, #3b82f6 0%, #22d3ee 35%, #a855f7 68%, #3b82f6 100%);
+  box-shadow: 0 0 10px -1px rgba(34, 211, 238, 0.65), 0 0 4px rgba(59, 130, 246, 0.45);
+}
+
+.qv-progress-fill-claimable {
+  background-image: linear-gradient(90deg, #f59e0b 0%, #fef08a 38%, #f5b731 68%, #f59e0b 100%);
+  box-shadow: 0 0 12px 0 rgba(245, 183, 49, 0.78), 0 0 5px rgba(254, 240, 138, 0.55);
+  animation-duration: 2.2s;
+}
+
+.qv-progress-fill-claimed {
+  background-image: linear-gradient(90deg, #059669 0%, #34d399 42%, #6ee7b7 68%, #059669 100%);
+  box-shadow: 0 0 10px -1px rgba(52, 211, 153, 0.62);
+  animation-duration: 4s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-qv-enter,
   .animate-qv-pop,
   .animate-qv-card-in,
+  .animate-qv-player-in,
   .animate-qv-orbit,
   .animate-qv-float,
   .animate-qv-shake,
@@ -565,6 +1151,14 @@ body,
   .animate-qv-float-up,
   .animate-qv-score-bump,
   .qv-holo-ring,
+  .qv-frame-conic,
+  .qv-frame-sheen::after,
+  .qv-frame-aura,
+  .qv-frame-aurora-layer,
+  .qv-frame-aurora-layer-b,
+  .qv-frame-fluid-radial,
+  .qv-frame-particle,
+  .qv-holo-sparkle,
   .qv-holo-card::after,
   .qv-holo-float,
   .qv-holo-halo,
@@ -573,17 +1167,40 @@ body,
   .qv-streak-magenta-pulse,
   .qv-mastery-frame-in,
   .qv-mastery-avatar-in,
+  .qv-avatar-glow-halo,
+  .qv-avatar-glow-aurora,
+  .animate-qv-emote-burst,
+  .animate-qv-emote-float,
+  .qv-ready-card,
+  .qv-ready-indicator-halo,
+  .qv-presence-halo-cyan,
+  .animate-qv-invite-in,
+  .animate-qv-invite-timer,
+  .qv-claim-reward-btn,
+  .qv-claim-reward-btn::after,
+  .qv-progress-fill,
+  .qv-progress-fill::after,
   .arena-backdrop::before,
   .arena-backdrop::after {
     animation: none !important;
+  }
+
+  .qv-claim-reward-btn::after,
+  .qv-progress-fill::after {
+    display: none !important;
   }
 
   .qv-mode-card,
   .qv-mode-card:hover,
   .qv-mode-card:active,
   .qv-panel-hover,
-  .qv-panel-hover:hover {
+  .qv-panel-hover:hover,
+  .qv-frame-ring,
+  .qv-frame-ring:hover,
+  .qv-claim-reward-btn,
+  .qv-claim-reward-btn:hover:not(:disabled) {
     transition: none !important;
     transform: none !important;
+    filter: none !important;
   }
 }

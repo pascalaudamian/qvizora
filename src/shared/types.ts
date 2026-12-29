@@ -28,6 +28,23 @@ export type TimerPreset = 'relaxed' | 'standard' | 'turbo';
 
 export type ReactionId = 'fire' | 'clap' | 'laugh' | 'mindblown' | 'gg' | 'crown';
 
+export type AvatarGlowId =
+  | 'none'
+  | 'pulse-cyan'
+  | 'aura-violet'
+  | 'solar-gold'
+  | 'emerald-wave'
+  | 'crimson-flare'
+  | 'aurora-prism';
+
+export type VictoryEmoteId =
+  | 'crown'
+  | 'fireworks'
+  | 'rocket'
+  | 'lightning'
+  | 'starburst'
+  | 'champ';
+
 export interface RoomReactionEvent {
   id: string;
   roomCode: string;
@@ -96,6 +113,8 @@ export interface RoomPlayer {
   avatarId: string;
   avatarColor: string;
   equippedFrame?: string;
+  avatarGlow?: AvatarGlowId;
+  victoryEmote?: VictoryEmoteId;
   isHost: boolean;
   isReady: boolean;
   connected: boolean;
@@ -152,6 +171,8 @@ export interface RoomStanding {
   avatarId: string;
   avatarColor: string;
   equippedFrame?: string;
+  avatarGlow?: AvatarGlowId;
+  victoryEmote?: VictoryEmoteId;
   score: number;
   correctCount: number;
   totalQuestions: number;
@@ -274,6 +295,8 @@ export interface UserPublicProfile {
   totalSpins?: number;
   ownedFrames?: string[];
   equippedFrame?: string;
+  avatarGlow?: AvatarGlowId;
+  victoryEmote?: VictoryEmoteId;
   lifelines?: { fiftyFifty: number; extraTime: number };
   tournamentWins?: number;
   tournamentsPlayed?: number;
@@ -510,6 +533,8 @@ export type ClientWsMessage =
         avatarId: string;
         avatarColor: string;
         equippedFrame?: string;
+        avatarGlow?: AvatarGlowId;
+        victoryEmote?: VictoryEmoteId;
         mode: GameMode;
         category: string;
         language?: AppLanguage;
@@ -528,6 +553,8 @@ export type ClientWsMessage =
         avatarId: string;
         avatarColor: string;
         equippedFrame?: string;
+        avatarGlow?: AvatarGlowId;
+        victoryEmote?: VictoryEmoteId;
         category: string;
         language?: AppLanguage;
         questionCount?: RoundCount;
@@ -543,6 +570,8 @@ export type ClientWsMessage =
         avatarId: string;
         avatarColor: string;
         equippedFrame?: string;
+        avatarGlow?: AvatarGlowId;
+        victoryEmote?: VictoryEmoteId;
       }
     | {
         type: 'room:leave';
@@ -586,6 +615,28 @@ export type ClientWsMessage =
         reactionId: ReactionId;
       }
     | {
+        type: 'room:customize';
+        roomCode: string;
+        playerId: string;
+        avatarGlow?: AvatarGlowId;
+        victoryEmote?: VictoryEmoteId;
+      }
+    | {
+        type: 'presence:register';
+        playerId: string;
+        username: string;
+        avatarId: string;
+        avatarColor: string;
+        equippedFrame?: string;
+        friendIds: string[];
+      }
+    | {
+        type: 'invite:send';
+        roomCode: string;
+        fromPlayerId: string;
+        toPlayerId: string;
+      }
+    | {
         type: 'answer:submit';
         roomCode: string;
         playerId: string;
@@ -613,6 +664,8 @@ export type ClientWsMessage =
         avatarId: string;
         avatarColor: string;
         equippedFrame?: string;
+        avatarGlow?: AvatarGlowId;
+        victoryEmote?: VictoryEmoteId;
         rating: number;
         league: LeagueId;
         category: string;
@@ -728,7 +781,46 @@ export type ServerWsMessage =
       type: 'ranked:error';
       message: string;
     }
+  | { type: 'presence:snapshot'; entries: FriendPresenceEntry[] }
+  | { type: 'presence:update'; entry: FriendPresenceEntry }
+  | { type: 'invite:received'; invite: DirectRoomInvite }
+  | {
+      type: 'invite:ack';
+      toPlayerId: string;
+      roomCode: string;
+      delivered: boolean;
+      reason?: string;
+    }
   | { type: 'pong'; clientTime: number; serverNow: number };
+
+export type PresenceStatus = 'offline' | 'online' | 'in_room' | 'in_match';
+
+export interface FriendPresenceEntry {
+  playerId: string;
+  status: PresenceStatus;
+  roomCode: string | null;
+  isRoomPublic: boolean;
+  updatedAt: number;
+}
+
+export interface DirectRoomInvite {
+  inviteId: string;
+  roomCode: string;
+  fromPlayerId: string;
+  fromUsername: string;
+  fromAvatarId: string;
+  fromAvatarColor: string;
+  fromFrame?: string;
+  category: string;
+  mode: GameMode;
+  questionCount: RoundCount;
+  timerPreset: TimerPreset;
+  playerCount: number;
+  maxPlayers: number;
+  language: AppLanguage;
+  sentAt: number;
+  expiresAt: number;
+}
 
 // ---------- Question Intelligence & Analytics ----------
 export interface QuestionTelemetrySummary {

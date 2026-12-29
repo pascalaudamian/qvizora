@@ -1,5 +1,6 @@
 import type {
   AppLanguage,
+  AvatarGlowId,
   DailyQuestState,
   DifficultyLevel,
   ReactionId,
@@ -7,6 +8,7 @@ import type {
   TimerPreset,
   TriviaCategoryMeta,
   UserPublicProfile,
+  VictoryEmoteId,
 } from './types';
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'pascalau.stefan@gmail.com';
@@ -277,7 +279,10 @@ export interface AvatarFrameDef {
   description: string;
   cost: number;
   ringStyle: string;
+  conicStyle: string;
   glowColor: string;
+  secondaryGlow: string;
+  motionVariant: 'cryo' | 'electric' | 'quantum' | 'emerald' | 'solar' | 'nova' | 'holo';
   isHolographic?: boolean;
   categoryId?: string;
   categoryName?: string;
@@ -290,50 +295,68 @@ export const AVATAR_FRAMES: AvatarFrameDef[] = [
   {
     id: 'cryo-cyan',
     title: 'Cryo Edge',
-    description: 'Icy electric cyan rim.',
+    description: 'Glacial prism & electric sapphire rim.',
     cost: 120,
-    ringStyle: 'linear-gradient(135deg, #22D3EE, #3B82F6)',
-    glowColor: 'rgba(34, 211, 238, 0.45)',
+    ringStyle: 'linear-gradient(135deg, #E0F2FE 0%, #22D3EE 32%, #0284C7 64%, #3B82F6 100%)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #0284C7, #22D3EE, #E0F2FE, #38BDF8, #3B82F6, #0EA5E9, #0284C7)',
+    glowColor: 'rgba(34, 211, 238, 0.56)',
+    secondaryGlow: 'rgba(59, 130, 246, 0.42)',
+    motionVariant: 'cryo',
   },
   {
     id: 'neon-pulse',
     title: 'Electric Pulse',
-    description: 'High-voltage blue-violet frame.',
+    description: 'High-voltage cobalt-to-violet surge.',
     cost: 150,
-    ringStyle: 'linear-gradient(135deg, #3B82F6, #A855F7)',
-    glowColor: 'rgba(59, 130, 246, 0.5)',
+    ringStyle: 'linear-gradient(135deg, #60A5FA 0%, #3B82F6 28%, #6366F1 55%, #C084FC 82%, #22D3EE 100%)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #2563EB, #22D3EE, #60A5FA, #6366F1, #C084FC, #3B82F6, #2563EB)',
+    glowColor: 'rgba(99, 102, 241, 0.6)',
+    secondaryGlow: 'rgba(34, 211, 238, 0.45)',
+    motionVariant: 'electric',
   },
   {
     id: 'quantum-violet',
     title: 'Quantum Halo',
-    description: 'Deep magenta and ultraviolet sheen.',
+    description: 'Velvet ultraviolet & luminous rose silk.',
     cost: 200,
-    ringStyle: 'linear-gradient(135deg, #A855F7, #EC4899)',
-    glowColor: 'rgba(168, 85, 247, 0.5)',
+    ringStyle: 'linear-gradient(135deg, #C084FC 0%, #9333EA 30%, #EC4899 66%, #F472B6 100%)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #7E22CE, #A855F7, #F5D0FE, #EC4899, #F43F5E, #A855F7, #7E22CE)',
+    glowColor: 'rgba(192, 132, 252, 0.6)',
+    secondaryGlow: 'rgba(236, 72, 153, 0.48)',
+    motionVariant: 'quantum',
   },
   {
     id: 'emerald-prism',
     title: 'Emerald Crest',
-    description: 'Sharp jade precision ring.',
+    description: 'Faceted jade, mint & glacial teal sheen.',
     cost: 240,
-    ringStyle: 'linear-gradient(135deg, #10B981, #22D3EE)',
-    glowColor: 'rgba(16, 185, 129, 0.45)',
+    ringStyle: 'linear-gradient(135deg, #A7F3D0 0%, #10B981 32%, #059669 60%, #22D3EE 100%)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #047857, #10B981, #A7F3D0, #34D399, #22D3EE, #0D9488, #047857)',
+    glowColor: 'rgba(16, 185, 129, 0.58)',
+    secondaryGlow: 'rgba(34, 211, 238, 0.4)',
+    motionVariant: 'emerald',
   },
   {
     id: 'solar-gold',
     title: 'Solar Crown',
-    description: 'Championship molten gold trim.',
+    description: 'Molten bullion, amber & warm corona trim.',
     cost: 320,
-    ringStyle: 'linear-gradient(135deg, #FDE047, #F5B731, #F97316)',
-    glowColor: 'rgba(245, 183, 49, 0.55)',
+    ringStyle: 'linear-gradient(135deg, #FEF9C3 0%, #FDE047 26%, #F59E0B 58%, #EA580C 100%)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #D97706, #F5B731, #FEF9C3, #FDE047, #F97316, #B45309, #D97706)',
+    glowColor: 'rgba(245, 183, 49, 0.68)',
+    secondaryGlow: 'rgba(249, 115, 22, 0.46)',
+    motionVariant: 'solar',
   },
   {
     id: 'nova-inferno',
     title: 'Nova Flare',
-    description: 'Cosmic rose, gold, and cyan aura.',
+    description: 'Supernova crimson, gold & astral cyan.',
     cost: 400,
-    ringStyle: 'linear-gradient(135deg, #F43F5E, #F5B731, #22D3EE)',
-    glowColor: 'rgba(244, 63, 94, 0.5)',
+    ringStyle: 'linear-gradient(135deg, #FB7185 0%, #F43F5E 26%, #F5B731 54%, #22D3EE 84%, #E879F9 100%)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #E11D48, #FB7185, #FEF08A, #F59E0B, #22D3EE, #D946EF, #E11D48)',
+    glowColor: 'rgba(244, 63, 94, 0.64)',
+    secondaryGlow: 'rgba(34, 211, 238, 0.5)',
+    motionVariant: 'nova',
   },
 ];
 
@@ -349,7 +372,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #3B82F6, #22D3EE, #F5B731, #A855F7, #3B82F6)',
-    glowColor: 'rgba(59, 130, 246, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #3B82F6, #22D3EE, #FEF08A, #F5B731, #C084FC, #60A5FA, #3B82F6)',
+    glowColor: 'rgba(59, 130, 246, 0.72)',
+    secondaryGlow: 'rgba(245, 183, 49, 0.45)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-geography',
@@ -362,7 +388,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #22D3EE, #10B981, #38BDF8, #FDE047, #22D3EE)',
-    glowColor: 'rgba(34, 211, 238, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #06B6D4, #A7F3D0, #10B981, #38BDF8, #FEF08A, #22D3EE, #06B6D4)',
+    glowColor: 'rgba(34, 211, 238, 0.72)',
+    secondaryGlow: 'rgba(16, 185, 129, 0.48)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-history',
@@ -375,7 +404,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #F5B731, #FDE047, #F97316, #F472B6, #F5B731)',
-    glowColor: 'rgba(245, 183, 49, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #D97706, #FEF9C3, #F5B731, #F97316, #F472B6, #FBBF24, #D97706)',
+    glowColor: 'rgba(245, 183, 49, 0.74)',
+    secondaryGlow: 'rgba(244, 114, 182, 0.45)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-science',
@@ -388,7 +420,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #38BDF8, #818CF8, #22D3EE, #34D399, #38BDF8)',
-    glowColor: 'rgba(56, 189, 248, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #0EA5E9, #E0F2FE, #818CF8, #22D3EE, #34D399, #38BDF8, #0EA5E9)',
+    glowColor: 'rgba(56, 189, 248, 0.72)',
+    secondaryGlow: 'rgba(129, 140, 248, 0.48)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-technology',
@@ -401,7 +436,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #6366F1, #22D3EE, #D946EF, #3B82F6, #6366F1)',
-    glowColor: 'rgba(99, 102, 241, 0.68)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #4F46E5, #22D3EE, #E0F2FE, #D946EF, #3B82F6, #818CF8, #4F46E5)',
+    glowColor: 'rgba(99, 102, 241, 0.74)',
+    secondaryGlow: 'rgba(217, 70, 239, 0.48)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-movies-and-tv',
@@ -414,7 +452,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #D946EF, #F5B731, #EC4899, #22D3EE, #D946EF)',
-    glowColor: 'rgba(217, 70, 239, 0.68)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #C026D3, #FEF08A, #F5B731, #EC4899, #22D3EE, #E879F9, #C026D3)',
+    glowColor: 'rgba(217, 70, 239, 0.74)',
+    secondaryGlow: 'rgba(245, 183, 49, 0.48)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-music',
@@ -427,7 +468,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #EC4899, #A855F7, #22D3EE, #FDE047, #EC4899)',
-    glowColor: 'rgba(236, 72, 153, 0.68)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #DB2777, #F5D0FE, #A855F7, #22D3EE, #FDE047, #EC4899, #DB2777)',
+    glowColor: 'rgba(236, 72, 153, 0.74)',
+    secondaryGlow: 'rgba(34, 211, 238, 0.46)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-sports',
@@ -440,7 +484,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #10B981, #FDE047, #22D3EE, #34D399, #10B981)',
-    glowColor: 'rgba(16, 185, 129, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #059669, #A7F3D0, #FDE047, #22D3EE, #34D399, #10B981, #059669)',
+    glowColor: 'rgba(16, 185, 129, 0.72)',
+    secondaryGlow: 'rgba(253, 224, 71, 0.45)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-gaming',
@@ -453,7 +500,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #8B5CF6, #22D3EE, #F43F5E, #A855F7, #8B5CF6)',
-    glowColor: 'rgba(139, 92, 246, 0.68)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #7C3AED, #22D3EE, #F5D0FE, #F43F5E, #A855F7, #6366F1, #7C3AED)',
+    glowColor: 'rgba(139, 92, 246, 0.74)',
+    secondaryGlow: 'rgba(244, 63, 94, 0.48)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-literature',
@@ -466,7 +516,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #F97316, #FDE047, #EC4899, #FB923C, #F97316)',
-    glowColor: 'rgba(249, 115, 22, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #EA580C, #FEF3C7, #FDE047, #EC4899, #FB923C, #F97316, #EA580C)',
+    glowColor: 'rgba(249, 115, 22, 0.72)',
+    secondaryGlow: 'rgba(236, 72, 153, 0.45)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-art-and-culture',
@@ -479,7 +532,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #E879F9, #22D3EE, #F5B731, #818CF8, #E879F9)',
-    glowColor: 'rgba(232, 121, 249, 0.68)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #D946EF, #F5D0FE, #22D3EE, #F5B731, #818CF8, #E879F9, #D946EF)',
+    glowColor: 'rgba(232, 121, 249, 0.74)',
+    secondaryGlow: 'rgba(34, 211, 238, 0.46)',
+    motionVariant: 'holo',
   },
   {
     id: 'holo-nature',
@@ -492,7 +548,10 @@ export const CATEGORY_MASTERY_FRAMES: AvatarFrameDef[] = [
     requiredWins: CATEGORY_MASTERY_TARGET,
     isHolographic: true,
     ringStyle: 'linear-gradient(125deg, #34D399, #A3E635, #22D3EE, #10B981, #34D399)',
-    glowColor: 'rgba(52, 211, 153, 0.65)',
+    conicStyle: 'conic-gradient(from var(--qv-frame-angle), #059669, #ECFCCB, #A3E635, #22D3EE, #34D399, #10B981, #059669)',
+    glowColor: 'rgba(52, 211, 153, 0.72)',
+    secondaryGlow: 'rgba(163, 230, 53, 0.46)',
+    motionVariant: 'holo',
   },
 ];
 
@@ -508,6 +567,190 @@ export function getAvatarFrameDef(frameId?: string): AvatarFrameDef | null {
     CATEGORY_MASTERY_FRAMES.find((f) => f.id === frameId) ||
     null
   );
+}
+
+export interface AvatarGlowDef {
+  id: AvatarGlowId;
+  labelEn: string;
+  labelRo: string;
+  swatch: string;
+  haloBackground: string;
+  shadowColor: string;
+  accentHex: string;
+  isAnimated: boolean;
+  isAurora?: boolean;
+}
+
+export const AVATAR_GLOW_OPTIONS: AvatarGlowDef[] = [
+  {
+    id: 'none',
+    labelEn: 'Classic',
+    labelRo: 'Clasic',
+    swatch: 'linear-gradient(135deg, #334155, #1e293b)',
+    haloBackground: 'none',
+    shadowColor: 'transparent',
+    accentHex: '#647499',
+    isAnimated: false,
+  },
+  {
+    id: 'pulse-cyan',
+    labelEn: 'Cryo Pulse',
+    labelRo: 'Impuls Crio',
+    swatch: 'linear-gradient(135deg, #22D3EE, #3B82F6)',
+    haloBackground: 'radial-gradient(circle, rgba(34,211,238,0.72) 0%, rgba(59,130,246,0.38) 52%, transparent 74%)',
+    shadowColor: 'rgba(34, 211, 238, 0.58)',
+    accentHex: '#22D3EE',
+    isAnimated: true,
+  },
+  {
+    id: 'aura-violet',
+    labelEn: 'Nebula Aura',
+    labelRo: 'Aură Nebulă',
+    swatch: 'linear-gradient(135deg, #A855F7, #D946EF)',
+    haloBackground: 'radial-gradient(circle, rgba(168,85,247,0.75) 0%, rgba(217,70,239,0.4) 52%, transparent 74%)',
+    shadowColor: 'rgba(168, 85, 247, 0.6)',
+    accentHex: '#C084FC',
+    isAnimated: true,
+  },
+  {
+    id: 'solar-gold',
+    labelEn: 'Solar Flare',
+    labelRo: 'Flacără Solară',
+    swatch: 'linear-gradient(135deg, #FDE047, #F5B731, #F97316)',
+    haloBackground: 'radial-gradient(circle, rgba(253,224,71,0.72) 0%, rgba(245,183,49,0.45) 50%, transparent 74%)',
+    shadowColor: 'rgba(245, 183, 49, 0.62)',
+    accentHex: '#F5B731',
+    isAnimated: true,
+  },
+  {
+    id: 'emerald-wave',
+    labelEn: 'Emerald Surge',
+    labelRo: 'Val Smarald',
+    swatch: 'linear-gradient(135deg, #34D399, #10B981, #22D3EE)',
+    haloBackground: 'radial-gradient(circle, rgba(52,211,153,0.72) 0%, rgba(16,185,129,0.38) 52%, transparent 74%)',
+    shadowColor: 'rgba(16, 185, 129, 0.58)',
+    accentHex: '#34D399',
+    isAnimated: true,
+  },
+  {
+    id: 'crimson-flare',
+    labelEn: 'Phoenix Ember',
+    labelRo: 'Jar Phoenix',
+    swatch: 'linear-gradient(135deg, #FB7185, #F43F5E, #F97316)',
+    haloBackground: 'radial-gradient(circle, rgba(244,63,94,0.74) 0%, rgba(249,115,22,0.38) 52%, transparent 74%)',
+    shadowColor: 'rgba(244, 63, 94, 0.58)',
+    accentHex: '#FB7185',
+    isAnimated: true,
+  },
+  {
+    id: 'aurora-prism',
+    labelEn: 'Aurora Prism',
+    labelRo: 'Prismă Aurora',
+    swatch: 'conic-gradient(from 0deg, #22D3EE, #A855F7, #F5B731, #34D399, #22D3EE)',
+    haloBackground: 'conic-gradient(from 0deg, rgba(34,211,238,0.8), rgba(168,85,247,0.8), rgba(245,183,49,0.8), rgba(52,211,153,0.8), rgba(34,211,238,0.8))',
+    shadowColor: 'rgba(168, 85, 247, 0.56)',
+    accentHex: '#22D3EE',
+    isAnimated: true,
+    isAurora: true,
+  },
+];
+
+export const AVATAR_GLOW_MAP: Record<AvatarGlowId, AvatarGlowDef> = AVATAR_GLOW_OPTIONS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<AvatarGlowId, AvatarGlowDef>
+);
+
+export function isValidAvatarGlowId(value: unknown): value is AvatarGlowId {
+  return typeof value === 'string' && value in AVATAR_GLOW_MAP;
+}
+
+export function getAvatarGlowDef(glowId?: string): AvatarGlowDef {
+  if (glowId && glowId in AVATAR_GLOW_MAP) {
+    return AVATAR_GLOW_MAP[glowId as AvatarGlowId];
+  }
+  return AVATAR_GLOW_MAP.none;
+}
+
+export interface VictoryEmoteDef {
+  id: VictoryEmoteId;
+  emoji: string;
+  labelEn: string;
+  labelRo: string;
+  accentHex: string;
+  confettiColors: string[];
+}
+
+export const VICTORY_EMOTE_OPTIONS: VictoryEmoteDef[] = [
+  {
+    id: 'crown',
+    emoji: '👑',
+    labelEn: 'Royal Crown',
+    labelRo: 'Coroană',
+    accentHex: '#F5B731',
+    confettiColors: ['#F5B731', '#FDE047', '#F97316', '#FFFFFF'],
+  },
+  {
+    id: 'fireworks',
+    emoji: '🎆',
+    labelEn: 'Skyburst',
+    labelRo: 'Artificii',
+    accentHex: '#22D3EE',
+    confettiColors: ['#22D3EE', '#A855F7', '#F5B731', '#F43F5E'],
+  },
+  {
+    id: 'rocket',
+    emoji: '🚀',
+    labelEn: 'Liftoff',
+    labelRo: 'Decolare',
+    accentHex: '#60A5FA',
+    confettiColors: ['#3B82F6', '#22D3EE', '#F97316', '#FFFFFF'],
+  },
+  {
+    id: 'lightning',
+    emoji: '⚡',
+    labelEn: 'Surge',
+    labelRo: 'Fulger',
+    accentHex: '#FDE047',
+    confettiColors: ['#FDE047', '#22D3EE', '#3B82F6', '#E0F2FE'],
+  },
+  {
+    id: 'starburst',
+    emoji: '🌟',
+    labelEn: 'Supernova',
+    labelRo: 'Supernovă',
+    accentHex: '#E879F9',
+    confettiColors: ['#E879F9', '#A855F7', '#FDE047', '#22D3EE'],
+  },
+  {
+    id: 'champ',
+    emoji: '🏆',
+    labelEn: 'Champion',
+    labelRo: 'Campion',
+    accentHex: '#34D399',
+    confettiColors: ['#F5B731', '#34D399', '#22D3EE', '#FDE047'],
+  },
+];
+
+export const VICTORY_EMOTE_MAP: Record<VictoryEmoteId, VictoryEmoteDef> = VICTORY_EMOTE_OPTIONS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<VictoryEmoteId, VictoryEmoteDef>
+);
+
+export function isValidVictoryEmoteId(value: unknown): value is VictoryEmoteId {
+  return typeof value === 'string' && value in VICTORY_EMOTE_MAP;
+}
+
+export function getVictoryEmoteDef(emoteId?: string): VictoryEmoteDef {
+  if (emoteId && emoteId in VICTORY_EMOTE_MAP) {
+    return VICTORY_EMOTE_MAP[emoteId as VictoryEmoteId];
+  }
+  return VICTORY_EMOTE_MAP.crown;
 }
 
 export interface ShopBadgeDef {
@@ -685,6 +928,72 @@ export function getDailyCheckInStatus(
   };
 }
 
+export interface StreakMultiplierTier {
+  minDays: number;
+  multiplier: number;
+  bonusPct: number;
+  labelEn: string;
+  labelRo: string;
+  accentHex: string;
+}
+
+// Max multiplier (1.25x) keeps worst-case 20-question match rewards strictly inside
+// firestore.rules isValidMatchScoreDeltas bounds (xp <= 1500, qCoins <= 200).
+export const STREAK_MULTIPLIER_TIERS: StreakMultiplierTier[] = [
+  { minDays: 1, multiplier: 1.0, bonusPct: 0, labelEn: 'Day 1 Starter', labelRo: 'Start Ziua 1', accentHex: '#94A3B8' },
+  { minDays: 2, multiplier: 1.1, bonusPct: 10, labelEn: 'Momentum', labelRo: 'Avânt', accentHex: '#22D3EE' },
+  { minDays: 4, multiplier: 1.2, bonusPct: 20, labelEn: 'On Fire', labelRo: 'În Formă', accentHex: '#A855F7' },
+  { minDays: 7, multiplier: 1.25, bonusPct: 25, labelEn: 'Legend Bonus', labelRo: 'Bonus Legendă', accentHex: '#F5B731' },
+];
+
+export function getDailyStreakMultiplier(
+  lastCheckInDate?: string,
+  storedStreak?: number,
+  now: Date = new Date()
+) {
+  const checkIn = getDailyCheckInStatus(lastCheckInDate, storedStreak, now);
+  const effectiveStreak = checkIn.effectiveStreak;
+
+  let currentTier: StreakMultiplierTier = {
+    minDays: 0,
+    multiplier: 1.0,
+    bonusPct: 0,
+    labelEn: 'No Streak',
+    labelRo: 'Fără serie',
+    accentHex: '#647499',
+  };
+  let nextTier: StreakMultiplierTier | null = STREAK_MULTIPLIER_TIERS[1];
+
+  for (let i = 0; i < STREAK_MULTIPLIER_TIERS.length; i++) {
+    const tier = STREAK_MULTIPLIER_TIERS[i];
+    if (effectiveStreak >= tier.minDays) {
+      currentTier = tier;
+      nextTier = STREAK_MULTIPLIER_TIERS[i + 1] ?? null;
+    }
+  }
+
+  const nextStreakTier =
+    STREAK_MULTIPLIER_TIERS.find((t) => checkIn.nextStreak >= t.minDays && t.multiplier > currentTier.multiplier) ??
+    null;
+
+  const daysToNextTier = nextTier ? Math.max(0, nextTier.minDays - effectiveStreak) : 0;
+  const maxTrackDays = 7;
+  const progressPct = Math.min(100, Math.round((Math.min(effectiveStreak, maxTrackDays) / maxTrackDays) * 100));
+
+  return {
+    ...checkIn,
+    currentTier,
+    nextTier,
+    multiplier: currentTier.multiplier,
+    bonusPct: currentTier.bonusPct,
+    daysToNextTier,
+    progressPct,
+    isMaxTier: nextTier === null,
+    claimUnlocksUpgrade: Boolean(checkIn.canClaim && nextStreakTier),
+    nextTierIfClaimed: nextStreakTier,
+  };
+}
+
 export function formatCountdownMs(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(totalSec / 3600);
@@ -703,7 +1012,9 @@ export function calculateLevelFromXp(xp: number): { level: number; currentLevelX
 export interface DailyQuestDef {
   id: string;
   title: string;
+  titleRo: string;
   description: string;
+  descriptionRo: string;
   target: number;
   xp: number;
   qCoins: number;
@@ -715,7 +1026,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
   {
     id: 'daily-play-3',
     title: 'Arena Warmup',
+    titleRo: 'Încălzire în Arenă',
     description: 'Play 3 matches across any mode today.',
+    descriptionRo: 'Joacă 3 meciuri în orice mod astăzi.',
     target: 3,
     xp: 120,
     qCoins: 60,
@@ -725,7 +1038,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
   {
     id: 'daily-accuracy-80',
     title: 'Sharpshooter',
+    titleRo: 'Țintaș Precis',
     description: 'Finish a match with 80% or higher accuracy.',
+    descriptionRo: 'Termină un meci cu cel puțin 80% acuratețe.',
     target: 1,
     xp: 140,
     qCoins: 75,
@@ -735,7 +1050,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
   {
     id: 'daily-correct-15',
     title: 'Knowledge Sprint',
+    titleRo: 'Sprint de Cunoștințe',
     description: 'Answer 15 questions correctly today.',
+    descriptionRo: 'Răspunde corect la 15 întrebări astăzi.',
     target: 15,
     xp: 130,
     qCoins: 65,
@@ -745,7 +1062,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
   {
     id: 'daily-win-1',
     title: 'Daily Victor',
+    titleRo: 'Campionul Zilei',
     description: 'Win 1 match (or score 7+ correct in Solo).',
+    descriptionRo: 'Câștigă 1 meci (sau 7+ corecte în Solo).',
     target: 1,
     xp: 150,
     qCoins: 80,
@@ -755,7 +1074,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
   {
     id: 'daily-categories-2',
     title: 'Well-Rounded',
+    titleRo: 'Versatil',
     description: 'Play questions from 2 different categories today.',
+    descriptionRo: 'Joacă întrebări din 2 categorii diferite astăzi.',
     target: 2,
     xp: 110,
     qCoins: 55,
@@ -763,6 +1084,15 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
     metric: 'categoriesPlayed',
   },
 ];
+
+export function translateDailyQuest(
+  def: DailyQuestDef,
+  language: AppLanguage = 'en'
+): { title: string; description: string } {
+  return language === 'ro'
+    ? { title: def.titleRo, description: def.descriptionRo }
+    : { title: def.title, description: def.description };
+}
 
 export interface AchievementChecklistDef {
   id: string;

@@ -5,7 +5,7 @@ import {
   RANKED_QUEUE_TIMEOUT_MS,
   getLeagueForMmr,
 } from '../shared/competitive';
-import type { AppLanguage, LeagueId } from '../shared/types';
+import type { AppLanguage, AvatarGlowId, LeagueId, VictoryEmoteId } from '../shared/types';
 
 export interface RankedQueueEntry {
   playerId: string;
@@ -13,6 +13,8 @@ export interface RankedQueueEntry {
   avatarId: string;
   avatarColor: string;
   equippedFrame?: string;
+  avatarGlow?: AvatarGlowId;
+  victoryEmote?: VictoryEmoteId;
   rating: number;
   league: LeagueId;
   category: string;
